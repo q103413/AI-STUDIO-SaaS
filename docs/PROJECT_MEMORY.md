@@ -37,7 +37,9 @@
 | 8080 | Go 后端 | `ai-studio-server.exe` PID 20776 |
 | 5173 | Vite dev | node PID 19152 |
 | 3307 | MySQL | PID 21284 |
-| 6379 | Redis | redis-server PID 21680 / 13976 |
+| 6379 | Redis | 项目内 `tools\redis\redis-8.12.2\redis-server.exe --port 6379` |
+
+> 本机还装了一个 **Windows 服务 `Redis_Studio01`（`C:\redis`，监听 6380）**，跟项目用的 6379 不是一回事，看到"redis-server 进程在跑但 6379 连不上"就是它，别去停它。项目 Redis 掉了用 `scripts\start-all.ps1` 或直接 `Start-Process tools\redis\redis-8.12.2\redis-server.exe -ArgumentList '--port 6379' -WorkingDirectory (Split-Path $exe)` 拉起来，`/api/health` 里 `redis.ok` 应为 true。
 
 > 每个新开的 PowerShell 进程都要自己前置 PATH，例如：
 > `$env:Path = 'C:\Program Files\Go\bin;C:\dev\nodejs;C:\dev\mysql\bin;C:\dev\ffmpeg\bin;' + $env:Path`
@@ -76,6 +78,7 @@ C:\aistudio
 │  └─ dist\                  构建产物（不入库）
 ├─ scripts\                  dev-backend.ps1 / dev-frontend.ps1 / start-all.ps1 / stop-all.ps1
 ├─ deploy\nginx.conf         生产反代示例
+├─ deploy\seed-data.sql      数据库快照（结构 + 数据，53 行，见 §6.1）
 ├─ .trae\rules\project_rules.md   早期协作规则
 ├─ backend_legacy\           第 0 轮原型后端（保留参考，不参与构建）
 ├─ frontend_legacy\          第 0 轮原型前端（保留参考，不参与构建）
@@ -114,6 +117,7 @@ C:\aistudio
    npm run dev                       # 5173，代理 /api、/media 到 8080
    ```
 6. **首次登录**：`demo / demo123456`（种子会自动建这个账号并提为 admin，赠送 300 积分）。
+   - 想连**原有数据**（3 个账号 + 4 个项目 + 10 条任务 + 8 条资产 + 11 条流水 + 后台配置）一起还原，导入 `deploy\seed-data.sql` 即可，见 §6 末尾。
 7. **验证链路**：左侧选「本地模拟 · 图像引擎」→ 中栏顶部场景大图点「套用」→ 生成，能在画布出图、资产库出现条目、积分 -5。
 8. **生产态（可选）**：`npm run build` 生成 `frontend\dist`，用 `deploy\nginx.conf` 反代 8080，或用 `npm run preview`。
 9. **改完必须验证**：后端 `go build` + 重启进程；前端 `npm run typecheck` + `npm run build`。
@@ -169,6 +173,19 @@ C:\aistudio
 - `announcement="本周上新「漫剧分镜」模板与视频首尾帧，积分不足可到后台充值"`
 - `register_enabled=true`、`signup_bonus_points=300`、`token_ttl_hours=168`
 - `recharge_packages`：`starter 体验包 1000/¥9.9`、`creator 创作包 5000/¥45 最受欢迎`、`studio 工作室 20000/¥168`
+
+### 6.1 数据快照 `deploy\seed-data.sql`（已入库）
+
+仓库里带了一份 2026-12-21 的库快照：mysqldump 8.0.28 导出，UTF-8 无 BOM，`--no-create-db --complete-insert --skip-extended-insert`（每行一条 INSERT，方便 diff 和手改），文件头有导入说明。内容 = 7 张表结构 + 53 行数据（与上表数据量一致）。
+
+```powershell
+# 库已存在时直接覆盖式还原（脚本内有 DROP TABLE IF EXISTS）
+& C:\dev\mysql\bin\mysql.exe --user=aistudio --password=aistudio_pass --port=3307 --host=127.0.0.1 --default-character-set=utf8mb4 aistudio -e "source C:/aistudio/deploy/seed-data.sql"
+```
+
+- 已在原库上做过一次「导出 → 导回」实测：7 表行数、3 个账号积分（2295/295/300）、中文公告与充值套餐 JSON、任务提示词中文全部一致，导完 `/api/health` 立刻恢复 `status=ok`。
+- 只还原数据库，**不还原 `backend\storage` 里的文件**（未入库），所以老资产卡片有元数据但原文件打不开；新生成的任务不受影响。
+- 想重新生成快照：`mysqldump --user=aistudio --password=aistudio_pass --port=3307 --host=127.0.0.1 --default-character-set=utf8mb4 --single-transaction --no-tablespaces --no-create-db --skip-add-locks --skip-extended-insert --complete-insert --result-file=deploy\seed-data.sql aistudio`（注意别用 PowerShell 的 `>` 重定向，PS 5.1 会写成 UTF-16）。
 
 ---
 
@@ -357,6 +374,9 @@ C:\aistudio
 12. **改后端必须重新 `go build` 并重启进程**（先 `Get-Process ai-studio-server | Stop-Process -Force`），否则 8080 还是旧二进制；`-RedirectStandardOutput` 指向不存在的 logs 目录会启动失败。
 13. **`seed` 不能 `ON DUPLICATE KEY UPDATE`**，否则重启会覆盖后台改过的模型名/价格。
 14. **无名字的 icon button** 在内置浏览器里有时点不到 → 改点遮罩坐标；开关类控件加 `role="switch" + aria-checked + aria-label` 才可被 AX 识别。
+15. **Redis 有两个**：本机 Windows 服务 `Redis_Studio01` 占 6380（`C:\redis`），项目的在 6379（`tools\redis\8.12.2`）。看到 redis-server 进程活着但 `/api/health.redis.ok=false`，先确认 6379 有没有在监听，别误杀 6380 那个服务。
+16. **`mysqldump` 默认要 `PROCESS` 权限**，应用账号没有 → 导出会报 "tablespaces" 错误，加 `--no-tablespaces` 即可；导出用 `--result-file=`，别用 PowerShell 的 `>`（会写成 UTF-16）。
+17. **不要 `CREATE DATABASE` 验证快照**：应用账号只有 `aistudio.*` 权限，建临时库会失败；验证方式就是导入本库（脚本含 `DROP TABLE IF EXISTS`，幂等）。
 
 ---
 
