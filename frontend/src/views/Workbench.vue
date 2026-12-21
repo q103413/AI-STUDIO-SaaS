@@ -18,6 +18,7 @@ import DynamicParamForm from '@/components/DynamicParamForm.vue'
 import PromptComposer from '@/components/PromptComposer.vue'
 import ScenarioGallery from '@/components/ScenarioGallery.vue'
 import ScenarioHero from '@/components/ScenarioHero.vue'
+import ExampleLibrary from '@/components/ExampleLibrary.vue'
 import JobCard from '@/components/JobCard.vue'
 import AssetPanel from '@/components/AssetPanel.vue'
 import StoryboardPanel from '@/components/StoryboardPanel.vue'
@@ -25,7 +26,7 @@ import { useWorkbenchStore } from '@/stores/workbench'
 import { useSseStore } from '@/stores/sse'
 import { useUiStore } from '@/stores/ui'
 import { ApiError } from '@/api'
-import { SCENARIOS, type Scenario, type ScenarioTemplate } from '@/data/scenarios'
+import { SCENARIOS, type ExampleItem, type Scenario, type ScenarioTemplate } from '@/data/scenarios'
 import type { Shot, TaskType } from '@/types'
 
 const store = useWorkbenchStore()
@@ -44,7 +45,22 @@ const activeSceneId = ref(SCENARIOS[0].id)
 /** 鼠标划过场景库时先在大图上预览，移开就回到已选场景 */
 const previewSceneId = ref('')
 const heroSceneId = computed(() => previewSceneId.value || activeSceneId.value)
-const gallery = ref<InstanceType<typeof ScenarioGallery> | null>(null)
+/** 示例库（标签筛选 + 图片网格） */
+const libraryOpen = ref(false)
+const libraryScene = ref('')
+
+/** 打开示例库；sceneId 为空串表示「看全部示例」 */
+function openLibrary(sceneId = '') {
+  libraryScene.value = sceneId
+  libraryOpen.value = true
+}
+
+function onLibraryApply(item: ExampleItem) {
+  const s = SCENARIOS.find((x) => x.id === item.scenarioId)
+  if (!s) return
+  libraryOpen.value = false
+  void onApplyScenario({ scenario: s, template: item.template, kind: item.kind })
+}
 
 function toggleDrawer(which: 'left' | 'right') {
   drawer.value = drawer.value === which ? null : which
@@ -235,7 +251,7 @@ function onHeroApply(id: string) {
 
 function onHeroOpenTemplates(id: string) {
   activeSceneId.value = id
-  gallery.value?.openScene(id)
+  openLibrary(id)
 }
 </script>
 
@@ -324,11 +340,10 @@ function onHeroOpenTemplates(id: string) {
         />
         <ScenarioGallery
           v-if="store.mode === 'free'"
-          ref="gallery"
           :active-id="activeSceneId"
           @activate="activeSceneId = $event"
           @preview="previewSceneId = $event"
-          @apply="onApplyScenario"
+          @open="openLibrary"
         />
         <PromptComposer
           v-if="store.mode === 'free'"
@@ -433,5 +448,13 @@ function onHeroOpenTemplates(id: string) {
         />
       </aside>
     </div>
+
+    <!-- 示例库：标签筛选 + 预览图网格 -->
+    <ExampleLibrary
+      v-if="store.mode === 'free'"
+      v-model:open="libraryOpen"
+      :scene="libraryScene"
+      @apply="onLibraryApply"
+    />
   </div>
 </template>

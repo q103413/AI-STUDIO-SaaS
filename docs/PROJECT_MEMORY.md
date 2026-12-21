@@ -285,7 +285,8 @@ C:\aistudio
 | 组件 | 作用 |
 | --- | --- |
 | `ScenarioHero.vue` | 顶部大图：徽标行 + 大标题（场景 slogan + AI 角标）+ 一句话说明 + 三步流程 + 两个按钮（套用首模板 / 查看 N 个模板）+ 底部 8 场景胶片条 |
-| `ScenarioGallery.vue` | 8 个场景卡片横向滑轨，点开模板浮层（`Teleport` 到 body），`activeId` 高亮，`openScene()` 供大图调用，`@mouseenter` 发 `preview` |
+| `ScenarioGallery.vue` | 8 个场景卡片横向滑轨，`activeId` 高亮，`@mouseenter` 发 `preview`，点击发 `activate` + `open`（交给 `ExampleLibrary`），标题栏有「全部 N 个示例」入口 |
+| `ExampleLibrary.vue` | 示例库弹层（第 5 轮）：四组标签筛选 + 搜索 + 预览图网格，点卡片发 `apply`，父组件转成 `onApplyScenario` |
 | `PromptComposer.vue` | 提示词区、负向提示词折叠、快捷比例、风格胶囊、扣费预估、Ctrl+Enter 提交 |
 | `JobCard.vue` | 任务卡：进度 / 失败原因 / 重试 / 取消 / 下载 / 复制 / 用作参考 / 设为首尾帧 / 文档预览 |
 | `PointsPanel.vue` | 积分弹窗：余额、流水（含「后台调整」）、充值套餐 |
@@ -299,9 +300,15 @@ C:\aistudio
 - `stores/ui.ts`：`view`（workbench/admin）、站点配置 `site/siteName/announcement/registerEnabled/signupBonus`、`openPoints()`、toast。
 - `stores/admin.ts`：后台五个子页的数据与操作。
 
+**示例库与标签（第 5 轮）**
+- 数据侧：`scenarios.ts` 的 `ScenarioTemplate` 增 `tags: string[]` + `thumb?: string`；`EXAMPLES` 把 25 条模板摊平成 25 个示例（id 形如 `ecom-1`），`buildTagGroups()` 从真实数据里取四组标签的值（场景 / 类型 / 风格 / 比例），保证不会出现空结果标签。
+- 交互：`Workbench.vue` 持有 `libraryOpen` + `libraryScene`，`openLibrary(id)`（`''` = 看全部）；`ScenarioGallery` 点卡片发 `open(id)`、点「全部示例」发 `open('')`、`ScenarioHero` 点「查看 N 个模板」也走同一个 `openLibrary(id)`。
+- 筛选语义：**组间且、组内或**；场景与类型单选（再点取消），风格与比例可多选叠加；另有标题 / 标签关键词搜索。
+- 预览图：图像 / 视频模板用真实图 `public/thumbs/<场景id>-<序号>.jpg`（640×480，17 张约 0.76MB），文档模板用 HTML 小样卡（标题 + MD 徽标 + 灰条），避免 AI 生成中文乱码。
+
 **场景与大图的同步机制（第 4 轮）**
 - 场景状态只有一份：`Workbench.vue` 的 `activeSceneId`，`ScenarioHero` / 胶片条 / `ScenarioGallery` 共用。
-- 点胶片条 → `activeSceneId` 变；点场景库卡片 → 同步变；鼠标划过场景库 → `previewSceneId` 先预览，移开回落；点大图「套用」= 套用该场景第一条模板（同一个 `onApplyScenario`，模型/比例/风格/提示词一起切）；点「查看 N 个模板」→ `gallery.openScene(id)`。
+- 点胶片条 → `activeSceneId` 变；点场景库卡片 → 同步变并打开该场景示例库；鼠标划过场景库 → `previewSceneId` 先预览，移开回落；点大图「套用」= 套用该场景第一条模板（同一个 `onApplyScenario`，模型/比例/风格/提示词一起切）；点「查看 N 个模板」→ `openLibrary(id)`。
 - 主图 `public/heroes/<sceneId>.jpg`（1600×900，8 张，约 1.3MB 合计），文案在 `src/data/heroes.ts`（`slogan / sub / steps`）。换图直接覆盖同名文件；加新场景要在 `scenarios.ts` + `heroes.ts` 各加一条（没配图会回落场景名）。
 
 **视觉规范**：深色（`#05060A` 底）、`brand #7C5CFF → aqua #22D3EE` 渐变、圆角 12–16px、卡片渐变描边、按钮流光、极光漂移、生成中扫描线、文档纸面质感。详见 `AGENTS.md` 第 6 节。
@@ -310,7 +317,7 @@ C:\aistudio
 
 ## 10. 内容资产
 
-**8 个场景 / 24 条模板**（`frontend/src/data/scenarios.ts`）
+**8 个场景 / 25 条模板**（`frontend/src/data/scenarios.ts`）
 
 | 场景 | 类型 | 模板 |
 | --- | --- | --- |
@@ -349,12 +356,13 @@ C:\aistudio
 
 ---
 
-## 12. 迭代历史（4 轮，已全部完成并验收）
+## 12. 迭代历史（5 轮，已全部完成并验收）
 
 1. **第 1 轮 · 工作台本体**：Go 后端（11 个模型、适配器、Redis 队列、ffmpeg、SSE）+ Vue3 深色三栏工作台 + 图像/视频/文档三类任务 + 8 场景 24 模板 + Agent 分镜 + 积分扣费 + 资产库；Windows 本地装好 Go/Node/MySQL/Redis/ffmpeg，写了启动脚本与 README/AGENTS。
 2. **第 2 轮 · 注册登录 + 积分体系**：`ai_users`、bcrypt、HMAC 令牌、邀请赠送、积分流水、充值套餐、`PointsPanel`、`AuthView`。
 3. **第 3 轮 · 管理后台**：`/api/admin/*` 10 个接口 + `AdminView` 五个子页（概览 / 用户 / 流水 / 模型定价 / 系统配置）；`ai_settings` 成为配置唯一来源；`requireAuth` 改查库装载用户并拦停用；后台五项安全兜底逐条回归。
 4. **第 4 轮 · 顶部场景大图**：`ScenarioHero`（大图 + 标题 + 三步流程 + 双按钮 + 胶片条）、8 张 1600×900 主视觉、`heroes.ts` 文案、与场景库双向同步 + 悬停预览。
+5. **第 5 轮 · 示例库（标签 + 预览图）**：`ScenarioTemplate` 加 `tags`/`thumb`、`EXAMPLES` 摊平成 25 个示例、`buildTagGroups()` 四组标签、`ExampleLibrary.vue` 弹层（组间且 / 组内或、场景与类型单选、风格与比例多选、关键词搜索）、17 张 640×480 预览图入 `public/thumbs/`、8 条文档模板用 HTML 小样卡；同时把「模板数 24」这个旧数改成 25（4+3+3+3+3+3+2+4）。
 
 ---
 
@@ -377,6 +385,9 @@ C:\aistudio
 15. **Redis 有两个**：本机 Windows 服务 `Redis_Studio01` 占 6380（`C:\redis`），项目的在 6379（`tools\redis\8.12.2`）。看到 redis-server 进程活着但 `/api/health.redis.ok=false`，先确认 6379 有没有在监听，别误杀 6380 那个服务。
 16. **`mysqldump` 默认要 `PROCESS` 权限**，应用账号没有 → 导出会报 "tablespaces" 错误，加 `--no-tablespaces` 即可；导出用 `--result-file=`，别用 PowerShell 的 `>`（会写成 UTF-16）。
 17. **不要 `CREATE DATABASE` 验证快照**：应用账号只有 `aistudio.*` 权限，建临时库会失败；验证方式就是导入本库（脚本含 `DROP TABLE IF EXISTS`，幂等）。
+18. **AI 生成中文一定会乱码**：给中文文案做「预览图」别用文生图，用 HTML/CSS 拼小样卡（`ExampleLibrary` 里文档模板就是这么做的）。
+19. **HMR + `Teleport to body` 会留下旧弹层节点**：改完弹层组件后 DOM 里可能出现两套同名按钮，`getByRole` 会点到被遮住的那个；验收前先 `reload()`，并用 AX 索引点按钮而不是按名字 nth 猜。
+20. **筛选芯片要用 AX 索引点**：卡片里的「视频 / 文档」文字也会被 `getByRole` 命中，导致 "obscured by another element"；`getState()` 里按「类型」那一行的索引点。
 
 ---
 
@@ -385,6 +396,7 @@ C:\aistudio
 - 三方 Key 全为空，目前只能跑「本地模拟」；真实出图/出片需要填 `ARK_API_KEY` / `OPENAI_API_KEY` / `KLING_*` / `LLM_API_KEY`。
 - 充值是真·模拟（直接加积分、写流水），没有接支付。
 - 第 4 轮的大图只在 ≥768px 宽度实测，`<768px` 的紧凑版没实机点过。
+- 示例库的 17 张预览图是 AI 生成的概念图（与模板提示词同方向），不是真实生成结果；想换成真出图，直接覆盖 `public/thumbs/<id>-<n>.jpg` 即可。
 - `backend_legacy` / `frontend_legacy` 是第 0 轮原型，仅作参考，不参与构建，确认无用后可删。
 - 可选增强：场景主图支持后台配置、模板收藏、任务批量导出、SSE 断线补偿、对象存储替换本地 `storage`。
 

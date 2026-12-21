@@ -12,6 +12,10 @@ export interface ScenarioTemplate {
   modelIds?: string[]
   /** 一句话说明这条模板适合什么场景 */
   note?: string
+  /** 语义标签，用于示例库筛选（与场景名/类型/风格/比例标签叠加） */
+  tags?: string[]
+  /** 预览图，放在 public/thumbs/<场景id>-<序号>.jpg；文档型模板留空走 HTML 小样卡 */
+  thumb?: string
 }
 
 export interface Scenario {
@@ -44,6 +48,8 @@ export const SCENARIOS: Scenario[] = [
         ratio: '1:1',
         style: '极简产品图',
         note: '适合上架主图，留白足够后期加文案',
+        tags: ['主图', '白底', '产品摄影'],
+        thumb: '/thumbs/ecom-1.jpg',
       },
       {
         title: '场景种草图',
@@ -52,6 +58,8 @@ export const SCENARIOS: Scenario[] = [
         ratio: '4:5',
         style: '日系胶片',
         note: '小红书 / 种草地内容',
+        tags: ['种草', '生活方式', '咖啡'],
+        thumb: '/thumbs/ecom-2.jpg',
       },
       {
         title: '卖点拆解图',
@@ -59,6 +67,8 @@ export const SCENARIOS: Scenario[] = [
           '产品卖点拆解图：黑色背景上的运动耳机悬浮，四道细光带从不同角度打亮耳挂与网罩，右下角留出干净留白区用于放卖点文字，科技感，暗调高对比',
         ratio: '3:4',
         style: '3D 渲染',
+        tags: ['卖点图', '暗调', '科技感'],
+        thumb: '/thumbs/ecom-3.jpg',
       },
       {
         title: '详情页文案',
@@ -67,6 +77,7 @@ export const SCENARIOS: Scenario[] = [
           '为「云感记忆棉护颈枕」写电商详情页文案：目标人群是长期伏案、睡眠浅的 25-40 岁上班族；要求先打痛点再给卖点，包含 5 个卖点短句、使用场景、材质参数表、以及一句可直接做 banner 的主标题',
         params: { length: 'standard', tone: '轻松种草', audience: '潜在买家' },
         note: 'AI 直接产出可编辑的 Markdown 文案',
+        tags: ['详情页', '转化文案'],
       },
     ],
   },
@@ -85,6 +96,8 @@ export const SCENARIOS: Scenario[] = [
           '一只橘色英短猫窝在奶油色针织毯上，午后阳光透过纱帘形成柔和光斑，猫眼半睁，毛发光泽细腻，浅景深，柔和暖调，治愈感，胶片质感',
         ratio: '4:5',
         style: '日系胶片',
+        tags: ['写真', '治愈', '猫'],
+        thumb: '/thumbs/pet-1.jpg',
       },
       {
         title: '拟人变装',
@@ -92,6 +105,8 @@ export const SCENARIOS: Scenario[] = [
           '柯基犬穿着英伦风小风衣站在雨后的石板路上，脖子上有小领结，微湿的毛发有细节，背景是虚化的红色电话亭，电影感光线，可爱但不滑稽',
         ratio: '3:4',
         style: '电影级光影',
+        tags: ['变装', '拟人', '电影感'],
+        thumb: '/thumbs/pet-2.jpg',
       },
       {
         title: '宠物短片镜头',
@@ -101,6 +116,8 @@ export const SCENARIOS: Scenario[] = [
         ratio: '9:16',
         params: { duration: 4 },
         note: '竖屏短视频开头 3 秒钩子',
+        tags: ['短视频', '慢动作', '猫'],
+        thumb: '/thumbs/pet-3.jpg',
       },
     ],
   },
@@ -120,6 +137,8 @@ export const SCENARIOS: Scenario[] = [
         ratio: '16:9',
         style: '3D 渲染',
         note: '公众号 / 视频号封面，右侧留白放标题',
+        tags: ['封面', '行情', 'K 线'],
+        thumb: '/thumbs/finance-1.jpg',
       },
       {
         title: '数据可视化插画',
@@ -127,6 +146,8 @@ export const SCENARIOS: Scenario[] = [
           '抽象数据插画：由发光粒子组成的资金流向网络，节点向中心汇聚，深蓝到青色的渐变，画面干净有科技感，适合作为报告首图',
         ratio: '21:9',
         style: '赛博朋克',
+        tags: ['数据插画', '科技感'],
+        thumb: '/thumbs/finance-2.jpg',
       },
       {
         title: '收盘解读简报',
@@ -135,6 +156,7 @@ export const SCENARIOS: Scenario[] = [
           '写一份收盘解读简报：市场缩量震荡、题材轮动加快、北向资金小幅净流入的背景下，面向个人投资者，要求结论先行，给出 3 个关键变量、2 个风险点和一份明日观察清单，不要给具体买卖建议',
         params: { length: 'short', tone: '沉稳克制', audience: '投资 / 决策者' },
         note: '只用公开信息做结构化梳理，不构成投资建议',
+        tags: ['简报', '收盘', '风险提示'],
       },
     ],
   },
@@ -153,6 +175,8 @@ export const SCENARIOS: Scenario[] = [
           '独立音乐专辑封面：一个人在空旷的盐湖上背对镜头站立，远处是渐变紫粉色的黄昏，画面有轻微的颗粒感与漏光，情绪化，方形构图，极简',
         ratio: '1:1',
         style: '日系胶片',
+        tags: ['专辑封面', '情绪'],
+        thumb: '/thumbs/music-1.jpg',
       },
       {
         title: 'MV 情绪镜头',
@@ -161,6 +185,8 @@ export const SCENARIOS: Scenario[] = [
           '霓虹雨夜的城市街头，镜头缓慢横移，路灯在积水里拉出长长的倒影，一名穿风衣的人走过画面，电影级景深，冷调',
         ratio: '21:9',
         params: { duration: 4 },
+        tags: ['MV', '霓虹夜'],
+        thumb: '/thumbs/music-2.jpg',
       },
       {
         title: '音乐企划案',
@@ -168,6 +194,7 @@ export const SCENARIOS: Scenario[] = [
         prompt:
           '写一份单曲企划案：主题是「凌晨四点的城市」，曲风为 synthwave 与城市民谣混合，面向 18-28 岁听众，包含企划概念、编曲方向、歌词主题结构、封面视觉方向、发行节奏与三条短视频物料创意',
         params: { length: 'standard', tone: '热血燃向', audience: '创作者同行' },
+        tags: ['企划案', 'synthwave'],
       },
     ],
   },
@@ -188,6 +215,8 @@ export const SCENARIOS: Scenario[] = [
         ratio: '16:9',
         style: '二次元',
         note: '先定角色，再拿去做分镜图生视频',
+        tags: ['角色设定', '三视图'],
+        thumb: '/thumbs/comic-1.jpg',
       },
       {
         title: '分镜镜头',
@@ -196,6 +225,8 @@ export const SCENARIOS: Scenario[] = [
           '漫剧镜头：雨夜竹林，少年剑客拔刀瞬间，雨滴被刀光切开，镜头从侧面快速推近，动作节奏凌厉，赛璐璐渲染加强',
         ratio: '9:16',
         params: { duration: 4 },
+        tags: ['分镜', '动作', '雨夜'],
+        thumb: '/thumbs/comic-2.jpg',
       },
       {
         title: '本集剧本',
@@ -203,6 +234,7 @@ export const SCENARIOS: Scenario[] = [
         prompt:
           '写漫剧第一集剧本：世界观是「修真世界被数据化」，主角是能看见数值的杂役弟子；要求 3 分钟内单集，包含冷开场钩子、两次反转、结尾悬念，台词简短口语化，附分镜要点表',
         params: { length: 'standard', tone: '热血燃向', audience: '创作者同行' },
+        tags: ['剧本', '单集'],
       },
     ],
   },
@@ -221,6 +253,8 @@ export const SCENARIOS: Scenario[] = [
           '人像写真：25 岁亚洲女性，白衬衫，侧脸看向窗外，柔和的阴天自然光，发丝有细节，浅景深，肤色自然不过曝，中景，安静的情绪',
         ratio: '3:4',
         style: '电影级光影',
+        tags: ['写真', '情绪人像', '自然光'],
+        thumb: '/thumbs/portrait-1.jpg',
       },
       {
         title: '职业形象照',
@@ -228,6 +262,8 @@ export const SCENARIOS: Scenario[] = [
           '职业形象照：深灰背景，正面半身，柔和三点布光，深色西装，表情自信克制，适合简历与官网使用，画面干净',
         ratio: '3:4',
         style: '极简产品图',
+        tags: ['形象照', '职场'],
+        thumb: '/thumbs/portrait-2.jpg',
       },
       {
         title: '国风人像',
@@ -235,6 +271,8 @@ export const SCENARIOS: Scenario[] = [
           '国风人像：女子身着月白襦裙立于朱红廊柱间，手持团扇，光影斑驳，妆容清透，工笔画质感与现代摄影结合，画面留白',
         ratio: '3:4',
         style: '国潮插画',
+        tags: ['国风', '古风'],
+        thumb: '/thumbs/portrait-3.jpg',
       },
     ],
   },
@@ -254,6 +292,8 @@ export const SCENARIOS: Scenario[] = [
         ratio: '3:4',
         style: '国潮插画',
         note: '留出文字区，后期加标题即可发',
+        tags: ['节气', '海报', '冬至'],
+        thumb: '/thumbs/guochao-1.jpg',
       },
       {
         title: '品牌国潮主视觉',
@@ -261,6 +301,8 @@ export const SCENARIOS: Scenario[] = [
           '品牌国潮主视觉：祥云与机械齿轮融合的抽象图形，朱红与墨黑配色，局部烫金质感，构图对称，适合做礼盒与围挡主画面',
         ratio: '16:9',
         style: '国潮插画',
+        tags: ['主视觉', '品牌', '对称构图'],
+        thumb: '/thumbs/guochao-2.jpg',
       },
     ],
   },
@@ -279,6 +321,7 @@ export const SCENARIOS: Scenario[] = [
         prompt:
           '写一份技术团队周报：本周完成 AI Studio 工作台的文档任务接入与场景库上线，修复 3 个前端布局问题，下周计划做权限与计费；要求结论先行、量化产出、问题带解决方案，最后给风险提示',
         params: { length: 'short', tone: '沉稳克制', audience: '通用读者' },
+        tags: ['周报', '团队管理'],
       },
       {
         title: '短视频口播脚本',
@@ -286,6 +329,7 @@ export const SCENARIOS: Scenario[] = [
         prompt:
           '写一条 60 秒抖音口播脚本：主题是「用 AI 把一张产品图变成整套电商素材」，开头 3 秒必须抓人，中段给 3 个具体操作，结尾给行动号召，标注停顿与镜头提示',
         params: { length: 'short', tone: '口语化', audience: '潜在买家' },
+        tags: ['口播', '抖音', '脚本'],
       },
       {
         title: '合同要点梳理',
@@ -294,6 +338,7 @@ export const SCENARIOS: Scenario[] = [
           '把一份「横向科研项目开发合同」的要点梳理成说明文档：主体与标的、价款与支付节点、交付与验收标准、知识产权归属、违约与争议解决，每项给出签约时要注意的风险点，用表格汇总',
         params: { length: 'standard', tone: '专业', audience: '投资 / 决策者' },
         note: '结构化梳理，不替代法律意见',
+        tags: ['合同', '风险点'],
       },
       {
         title: '课程大纲',
@@ -301,6 +346,7 @@ export const SCENARIOS: Scenario[] = [
         prompt:
           '设计一门 32 学时的《AI 图像与视频生成实战》课程大纲：面向高职大二学生，包含教学目标、8 个模块的课时分配、每模块的实训任务与考核方式、所需软件环境，最后附参考资源',
         params: { length: 'long', tone: '专业', audience: '通用读者' },
+        tags: ['课程', '教学大纲'],
       },
     ],
   },
@@ -308,4 +354,78 @@ export const SCENARIOS: Scenario[] = [
 
 export function scenarioById(id: string) {
   return SCENARIOS.find((s) => s.id === id)
+}
+
+/** 类型标签 */
+export const KIND_LABEL: Record<TaskType, string> = {
+  image: '图像',
+  video: '视频',
+  doc: '文档',
+}
+
+export interface ExampleItem {
+  /** 稳定 id，形如 ecom-1 */
+  id: string
+  scenarioId: string
+  scenarioName: string
+  scenarioEmoji: string
+  accent: string
+  index: number
+  template: ScenarioTemplate
+  /** 该条最终生效的任务类型 */
+  kind: TaskType
+  /** 全部标签：场景名 + 类型 + 风格 + 比例 + 语义标签 */
+  tags: string[]
+  thumb?: string
+}
+
+/** 扁平化出示例库条目：一条模板 = 一张卡 */
+export const EXAMPLES: ExampleItem[] = SCENARIOS.flatMap((s) =>
+  s.templates.map((t, i) => {
+    const kind = t.kind ?? s.kind
+    const tags = [
+      s.name,
+      KIND_LABEL[kind],
+      ...(t.style ? [t.style] : []),
+      ...(t.ratio ? [t.ratio] : []),
+      ...(t.tags ?? []),
+    ]
+    return {
+      id: `${s.id}-${i + 1}`,
+      scenarioId: s.id,
+      scenarioName: s.name,
+      scenarioEmoji: s.emoji,
+      accent: s.accent,
+      index: i + 1,
+      template: t,
+      kind,
+      tags,
+      thumb: t.thumb,
+    }
+  }),
+)
+
+/**
+ * 筛选分组：场景 / 类型 / 风格 / 比例。
+ * 组内取示例库里真实出现过的值，避免出现空结果标签。
+ */
+export function buildTagGroups() {
+  const sceneGroup = SCENARIOS.filter((s) => EXAMPLES.some((e) => e.scenarioId === s.id)).map(
+    (s) => s.name,
+  )
+  const kindGroup = (['image', 'video', 'doc'] as TaskType[])
+    .filter((k) => EXAMPLES.some((e) => e.kind === k))
+    .map((k) => KIND_LABEL[k])
+  const styles = Array.from(
+    new Set(EXAMPLES.map((e) => e.template.style).filter((v): v is string => !!v)),
+  )
+  const ratios = Array.from(
+    new Set(EXAMPLES.map((e) => e.template.ratio).filter((v): v is string => !!v)),
+  ).sort((a, b) => parseFloat(a) - parseFloat(b))
+  return [
+    { key: 'scene' as const, label: '场景', tags: sceneGroup },
+    { key: 'kind' as const, label: '类型', tags: kindGroup },
+    { key: 'style' as const, label: '风格', tags: styles },
+    { key: 'ratio' as const, label: '比例', tags: ratios },
+  ]
 }
