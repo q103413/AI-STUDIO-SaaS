@@ -1,0 +1,71 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import { api } from '@/api'
+import type { PublicSettings } from '@/types'
+
+interface Toast {
+  id: number
+  type: 'ok' | 'err' | 'info'
+  title: string
+  msg?: string
+}
+
+export const useUiStore = defineStore('ui', () => {
+  const toasts = ref<Toast[]>([])
+  // 积分充值面板是全局弹窗：顶栏、积分不足提示都能打开它
+  const pointsOpen = ref(false)
+  // 顶层视图：工作台 / 管理后台
+  const view = ref<'workbench' | 'admin'>('workbench')
+  // 站点公开配置（后台可改）：公告、是否开放注册、注册赠送积分
+  const site = ref<PublicSettings | null>(null)
+  const siteName = computed(() => site.value?.site_name || 'AI Studio Workbench')
+  const announcement = computed(() => site.value?.announcement || '')
+  const registerEnabled = computed(() => site.value?.register_enabled !== false)
+  const signupBonus = computed(() => site.value?.signup_bonus_points ?? 300)
+  let seed = 1
+
+  function push(type: Toast['type'], title: string, msg?: string) {
+    const id = seed++
+    toasts.value.push({ id, type, title, msg })
+    setTimeout(() => dismiss(id), 4200)
+  }
+
+  function dismiss(id: number) {
+    toasts.value = toasts.value.filter((t) => t.id !== id)
+  }
+
+  /** 拉取公开站点配置；失败时静默用默认值，不阻塞主流程 */
+  async function loadSite() {
+    try {
+      site.value = await api.publicSettings()
+    } catch {
+      /* 后端未启动 / 老版本后端时保持默认 */
+    }
+    return site.value
+  }
+
+  return {
+    toasts,
+    pointsOpen,
+    view,
+    site,
+    siteName,
+    announcement,
+    registerEnabled,
+    signupBonus,
+    push,
+    dismiss,
+    loadSite,
+    openPoints: () => (pointsOpen.value = true),
+    closePoints: () => (pointsOpen.value = false),
+    goWorkbench: () => {
+      view.value = 'workbench'
+      // 后台可能改过公告 / 注册开关，回来时重新拉一次公开配置
+      loadSite()
+    },
+    goAdmin: () => (view.value = 'admin'),
+    ok: (t: string, m?: string) => push('ok', t, m),
+    err: (t: string, m?: string) => push('err', t, m),
+    info: (t: string, m?: string) => push('info', t, m),
+  }
+})

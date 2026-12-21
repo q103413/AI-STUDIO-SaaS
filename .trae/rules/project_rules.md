@@ -1,0 +1,154 @@
+> 本文件与仓库根目录 AGENTS.md 保持同步，规则以 AGENTS.md 为准（本文件供 Trae 自动加载）。
+
+# AGENTS.md — AI Studio 图片/视频生成智能体网页工作台
+
+> 本文件是本仓库的唯一工程规范来源（适用于 **Trae / WorkBuddy** 等 AI 编程工具；Trae 同步引用 `.trae/rules/project_rules.md`）。
+> 运行环境约定：**所有依赖均直接安装在 Windows 本地，不使用 Docker / Docker Compose**。
+> 在规划、生成或重构代码前，必须严格遵守本文件中的架构、协议、状态机与 UI 约定。
+
+---
+
+## 1. 项目定位与核心原则
+
+本项目是一个**支持多模型自由切换的图片/视频生成智能体网页工作台**（AI Studio Workbench）。
+
+核心设计哲学：
+1. **模型能力驱动 UI**：前端表单严格根据后端下发的 `capabilities` 动态渲染，禁止在前端写死某个模型的参数表单。
+2. **统一适配器层**：所有图片/视频厂商（OpenAI、FLUX、Stable Diffusion/ComfyUI、可灵、Seedance 等）必须通过 `MediaProviderAdapter` 接口封装，业务层与 Agent 层不得直接调用第三方 SDK。
+3. **异步状态机优先**：无论是同步图模还是异步视频模型，统一走 `POST /api/jobs -> 本地 Redis 队列 -> Worker 执行 -> DB 状态更新 -> SSE 推送前端`。
+4. **防竞态与账务安全**：所有状态流转必须受终态保护（乐观锁 + Redis 分布式锁），禁止晚到回调覆盖 `canceled` 状态。
+
+---
+
+## 2. 技术栈、Windows 本地依赖与目录规范
+
+- **操作系统与运行方式**：Windows 10/11 原生安装（PowerShell 直接启动，无容器层）
+- **后端**：Go 1.23 (Gin) + `database/sql`（原生 SQL，不用 ORM）
+- **队列与缓存**：本地 Windows `redis-server` + 自研 Worker（Redis List `ai:jobs:queue` + 每 2s 轮询兜底，**不使用 asynq**）
+- **数据库**：本地 Windows `MySQL` 8.0（独立实例 `MySQL-AIStudio`，端口 **3307**）
+- **媒体处理**：本地 `ffmpeg`（视频合成、抽帧封面，须在系统 `PATH` 中）
+- **反代与静态托管**：本地 `nginx`（SSE 必须关闭 `proxy_buffering`）
+- **对象存储**：本地 `storage/` 目录经 `/media` 暴露（字段仍按 URL 契约设计，禁止存 Base64）
+- **前端**：Vue 3 + TypeScript + Tailwind CSS + Pinia（Dark Studio 深色创作工具风格）
+
+```text
+/
+├── AGENTS.md                        # 全局工程规范（唯一源）
+├── .trae/rules/project_rules.md     # Trae 自动加载规则（同步/复制自 AGENTS.md）
+├── README.md                        # 部署、启动、Key 配置与排错说明
+├── .env / .env.example              # 本地 MySQL / Redis / 模型 Key 配置
+├── scripts/                         # start-all / dev-backend / dev-frontend / stop-all
+├── backend/
+│   ├── cmd/server/main.go           # 入口：初始化 DB/Redis/适配器/Worker/HTTP
+│   ├── internal/api/                # HTTP 路由、参数校验、SSE 端点
+│   ├── internal/adapters/           # 统一模型适配器（mock/openai/ark/kling/comfyui）
+│   ├── internal/agent/              # 意图路由、分镜拆解、自动选模
+│   ├── internal/worker/             # 队列消费、状态流转、防竞态
+│   ├── internal/{models,store,media,lock,queue,sse,db,config,seed}/
+│   └── migrations/                  # MySQL DDL 迁移脚本
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── DynamicParamForm.vue # 核心：按 capabilities 动态渲染表单
+│   │   │   ├── JobCard.vue          # 画布任务卡片（排队/进度/取消/审核拦截/成片）
+│   │   │   └── AssetPanel.vue       # 右侧资产库与角色参考图拖拽槽位
+│   │   ├── views/Workbench.vue      # 三栏工作台主视图
+│   │   ├── stores/                  # Pinia 状态（模型列表、当前项目、SSE 任务流）
+│   │   └── api/                     # 类型安全的后端接口封装
+└── deploy/nginx.conf                # 本地 Windows Nginx 反代与 SSE 配置参考
+```
+
+---
+
+## 3. 核心数据库表（MySQL）
+
+* `ai_models`：模型注册表（`id`, `provider`, `task_type`, `display_name`, `capabilities_json`, `cost_per_unit`, `enabled`, `sort_order`）
+* `ai_projects`：工作空间/项目（`id`, `user_id`, `title`, `agent_state_json`, `created_at`）
+* `ai_jobs`：生成任务表（`id`, `project_id`, `parent_job_id`, `model_id`, `provider_request_id`, `status`, `prompt`, `params_json`, `result_url`, `thumb_url`, `error_msg`, `cost_actual`, `cancel_requested_at`, `upstream_cancel_status`, `created_at`, `finished_at`, `version`）
+* `ai_assets`：资产库表（`id`, `project_id`, `job_id`, `asset_type`, `tag`, `url`, `created_at`）
+
+---
+
+## 4. 任务状态机与防竞态铁律
+
+合法状态枚举（严禁自行发明新状态字符串）：
+`queued` | `running` | `canceling` | `canceled` | `succeeded` | `failed` | `blocked`
+
+**状态流转约束**：
+
+1. 仅允许 `queued -> running | canceled`、`running -> canceling | canceled | succeeded | failed | blocked`、`canceling -> canceled | failed`。
+2. **终态不可逆**：`canceled`、`succeeded`、`failed`、`blocked` 为终态。Webhook 回调或定时轮询写入前，**必须先检查 DB 当前状态**；若已是 `canceled`，严禁覆盖回 `succeeded`（晚到结果仅记日志或打 `orphan` 标签待过期清理）。
+3. **取消接口幂等**：`POST /api/jobs/{id}/cancel` 重复调用返回 `200 OK` + 当前状态；必须加 Redis 分布式锁（`job:lock:{id}`）防取消与回调并发写库。
+4. **重新生成**：用户取消后点重试，必须创建**全新的 `job_id`**，禁止复用旧任务。
+5. **安全审核拦截**：触发上游内容审核（如 OpenAI `safety_system`）时，状态归类为 `blocked`，前端提示"触发审核，建议切换 FLUX 或开源模型重试"，不要报系统异常。
+
+---
+
+## 5. 模型适配器层规范
+
+所有新增模型必须在 `backend/adapters/` 实现统一接口：
+
+* `Provider() -> string`：厂商标识。
+* `Capabilities() -> Capabilities`：返回能力描述（参数规格、参考图支持、同步/异步、是否可取消）。
+* `Submit(req) -> SubmitResponse`：参数白名单校验（剥离未知字段），返回上游 `provider_request_id`。
+* `Poll(provider_request_id) -> GenResult`：查询异步任务状态。
+* `Cancel(provider_request_id) -> bool`：尽力取消；不支持硬取消的上游默认返回 `false`。
+
+**协议抹平要求**：
+
+* 前端统一传递 `ref_images` 数组，由各 Adapter 内部翻译为 OpenAI/FLUX 多图编辑或 SD/ComfyUI 的 `img2img`/`ControlNet` 参数。
+* 同步返回的图像 API（如 OpenAI）也必须在 Worker 内异步执行并更新 DB/SSE，前端不感知同步或异步差异。
+
+---
+
+## 6. 前端 UI 与视觉规范（拉平国产模型审美）
+
+1. **整体风格**：专业创作工具的深色主题（Dark Studio Theme，深灰黑背景 `#0d0e11` + 低饱和度边框 + 高对比度主操作按钮，主色 `#6c8cff`→`#8b5cf6` 渐变）。
+2. **三栏布局**：
+   - **左栏**：模式切换（自由创作 / Agent 分镜）、模型选择器、`<DynamicParamForm>` 动态参数区、参考图槽位。
+   - **中栏**：提示词输入 + 生成流画布（`JobCard` 瀑布流），支持"以图生图 / 设为首尾帧 / 换模型重跑 / 取消生成"。
+   - **右栏**：项目资产库（角色/场景/风格参考图），支持拖拽到左栏参考图槽位。
+3. **实时更新**：通过 `EventSource` 订阅 `/api/events` 更新任务状态，断线自动重连；禁止使用高频 `setInterval` 轮询全量列表。
+4. **诚实交互**：点"取消生成"时立刻在 UI 置灰/隐藏，不卡等上游接口超时；文案提示"若模型已开始渲染，可能仍会产生少量费用"。
+
+---
+
+## 7. 常用命令（Windows 本地修改后必须验证）
+
+```powershell
+# 一键启动（MySQL 3307 -> Redis 6379 -> 后端 8080 -> 前端 5173）
+powershell -ExecutionPolicy Bypass -File C:\aistudio\scripts\start-all.ps1
+powershell -ExecutionPolicy Bypass -File C:\aistudio\scripts\stop-all.ps1
+
+# 服务状态
+Get-Service MySQL-AIStudio
+Test-NetConnection 127.0.0.1 -Port 3307 -InformationLevel Quiet
+
+# 后端构建（必须带 GOPROXY）
+cd C:\aistudio\backend
+$env:GOPROXY='https://goproxy.cn,direct'
+go build -o bin\ai-studio-server.exe .\cmd\server
+go vet ./...
+
+# 前端类型检查与构建（npm 用 npmmirror）
+cd C:\aistudio\frontend
+npm run typecheck
+npm run build
+npm install --registry=https://registry.npmmirror.com
+
+# 数据库
+& C:\dev\mysql\bin\mysql.exe -uaistudio -paistudio_pass -P3307 -h127.0.0.1 aistudio -e "show tables;"
+
+# Nginx 配置校验
+& C:\dev\nginx\nginx.exe -t -p C:\aistudio\deploy
+```
+
+---
+
+## 8. Trae / WorkBuddy 协作约束（防幻觉与防改乱）
+
+* ❌ 不要生成 `docker-compose.yml` 或要求通过容器启动 MySQL/Redis/Nginx；所有运行与联调默认基于 Windows 本地已安装服务。
+* ❌ 不要把 API Key 或密钥写死在代码、脚本或前端环境变量里（统一读 `.env` / 系统环境变量）。
+* ❌ 不要在 Agent 上下文中传递图片/视频 Base64，只传内部 URL 或 `asset_id`。
+* ❌ **分步小改动**：每次任务只修改当前需求直接相关的文件，严禁顺手重构无关模块；涉及前后端多文件联动时，先输出修改清单与简短计划，再动手写代码。
+* ❌ 不要吞掉错误日志；上游报错必须记录 `provider_request_id` 与原始错误摘要。

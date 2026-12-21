@@ -1,0 +1,25 @@
+# ---- 依赖与构建产物（可重新生成）----
+node_modules/
+frontend/dist/
+frontend/.vite/
+backend/bin/
+*.exe
+
+# ---- 运行时数据（本机产物，含用户素材与生成结果）----
+backend/storage/
+storage/
+logs/
+*.log
+
+# ---- 本地离线安装包 / 运行时二进制（体积过大，自行下载）----
+tools/
+*.zip
+
+# ---- 密钥与临时文件（禁止入库）----
+.env
+.env.local
+.env.*.local
+.tmp/
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,208 @@
+# AI Studio Workbench
+
+Windows 原生的全栈「图像 / 视频生成工作台」：Go 后端 + Vue 3 前端 + MySQL + Redis + FFmpeg，全部依赖直接装在系统里，不使用 Docker。
+三方大模型（火山方舟 / OpenAI 兼容 / 可灵 / 本地 ComfyUI）通过统一适配器接入，**密钥由你自己填在 `.env` 里**；不填 Key 时用内置「本地模拟」引擎也能把队列、SSE、资产库整条链路跑通。
+
+> 📘 **接手先读 [`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md)**：环境版本、端口、`.env` 全表、7 张表、39 个接口、前端结构、8 场景 24 模板、模型定价、账号现状、四轮迭代记录、14 条踩坑、从零还原步骤，全在一个文件里。
+> 改代码前另读 [`AGENTS.md`](AGENTS.md)：权限 / 积分 / 状态机铁律与前端视觉规范。
+
+## 一键启动
+
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\aistudio\scripts\start-all.ps1
+```
+
+脚本会依次确认 MySQL 服务、Redis、后端(8080)、前端(5173)，就绪后打开 <http://127.0.0.1:5173>。
+
+| 脚本 | 作用 |
+| --- | --- |
+| `scripts\start-all.ps1` | 全部拉起来；`-BackendOnly` / `-FrontendOnly` 可只起一半 |
+| `scripts\dev-backend.ps1` | 编译并前台运行后端（看实时日志） |
+| `scripts\dev-frontend.ps1` | Vite 开发服务器（热更新） |
+| `scripts\stop-all.ps1` | 停掉 8080 / 5173 上的进程，不动 MySQL 服务 |
+
+## 本机已装的运行时
+
+| 组件 | 路径 | 说明 |
+| --- | --- | --- |
+| Go | `C:\Program Files\Go\bin\go.exe` | 1.23.4，构建后端 |
+| Node.js / npm | `C:\dev\nodejs` | v22.24.0 / npm 10.9.9 |
+| MySQL | `C:\dev\mysql`（服务 `MySQL-AIStudio`，端口 **3307**） | 独立实例，避开机器上既有的 MySQL80(3306) |
+| Redis | `C:\aistudio\tools\redis\redis-8.12.2` | 127.0.0.1:6379 |
+| FFmpeg / ffprobe | `C:\dev\ffmpeg\bin` | 视频合成、抽帧封面 |
+| Nginx | `C:\dev\nginx` | 可选，生产部署用 `deploy\nginx.conf` |
+
+> 机器 PATH 已包含上述目录；`start-all.ps1` 内部也会补齐，无需手动设置。
+
+## 目录结构
+
+```
+C:\aistudio
+├─ backend\            Go 后端
+│  ├─ cmd\server\      入口
+│  ├─ internal\
+│  │  ├─ adapters\     厂商适配器：mock / openai / ark / kling / comfyui / llm（文档）
+│  │  ├─ queue\        Redis 队列 + Worker
+│  │  ├─ sse\          SSE 事件中心（job.created / job.updated / asset.created）
+│  │  ├─ api\          HTTP 路由与处理器
+│  │  └─ db\           连接、schema、迁移
+│  ├─ migrations\
+│  └─ bin\ai-studio-server.exe
+├─ frontend\           Vue 3 + TS + Pinia + Tailwind 深色工作台
+│  └─ src\{views,components,stores,api,types,data}
+│     └─ data\scenarios.ts  场景模板库（8 场景 / 24 条模板）
+├─ scripts\            启动/停止脚本
+├─ deploy\nginx.conf   生产反代配置（SSE 已关闭缓冲）
+├─ tools\              redis 等随项目自带的本地件
+└─ .env                真实配置（含密钥，勿提交）；.env.example 是模板
+```
+
+## 配置三方模型
+
+编辑 `C:\aistudio\.env`，填好对应厂商后**重启后端**：
+
+```ini
+ARK_API_KEY=...            # 火山方舟：Seedream 出图 / Seedance 出视频
+OPENAI_API_KEY=...         # OpenAI Images 协议，也可指向兼容中转网关（改 OPENAI_BASE_URL）
+KLING_ACCESS_KEY=...       # 可灵，AK/SK 走 HS256 JWT
+KLING_SECRET_KEY=...
+COMFYUI_BASE_URL=http://127.0.0.1:8188   # 自建 ComfyUI，需自己先启动
+LLM_API_KEY=...            # 文档生成（任何 OpenAI Chat Completions 兼容网关）
+LLM_BASE_URL=https://api.openai.com/v1   # 换成中转网关地址即可
+LLM_MODEL=gpt-4o-mini      # 换成网关支持的模型名
+MOCK_ENABLED=true          # 本地模拟引擎，建议保持开启
+
+AUTH_SECRET=换成随机长串     # 登录令牌签名密钥，生产必改
+AUTH_TOKEN_TTL_HOURS=168   # 令牌有效期（小时）
+SIGNUP_BONUS_POINTS=300    # 新用户注册赠送积分
+```
+
+未配 Key 的厂商在界面里会标「未配 Key」，提交会被后端拒绝并给出提示；其他厂商不受影响。
+文档任务的 Key 回落顺序是 `LLM_API_KEY → OPENAI_API_KEY`、`LLM_BASE_URL → OPENAI_BASE_URL`，只配 OpenAI 一套也能直接跑文档。
+
+## 数据库
+
+库 `aistudio`、应用账号 `aistudio / aistudio_pass`、端口 3307，凭据同时写在 `C:\dev\mysql\credentials.txt`。
+后端启动时按 `AUTO_MIGRATE=true` 自动建表，种子数据注册 11 个模型（Seedream 4.0、Seedance 1.0 Pro、GPT-Image-1、FLUX 1.1 Pro、可灵图像/视频、ComfyUI、文档生成 LLM、本地模拟图像/视频/文档）。
+
+需要重建空库时：
+
+```powershell
+& C:\dev\mysql\bin\mysql.exe -uroot -p'Root@123456' -P3307 -h127.0.0.1 -e "DROP DATABASE IF EXISTS aistudio; CREATE DATABASE aistudio CHARACTER SET utf8mb4;"
+# 然后重启后端，自动建表 + 写种子
+```
+
+## 场景库与文档生成
+
+界面顶部「场景库」内置 8 个场景、24 条模板，点场景 → 选模板即自动配好**模型 / 比例 / 风格 / 参数 / 提示词**：
+
+| 场景 | 覆盖 |
+| --- | --- |
+| 🛍️ 电商 | 白底主图、场景种草图、卖点拆解图、详情页文案（文档） |
+| 🐾 萌宠 | 治愈写真、拟人变装、宠物短片 |
+| 📈 财经 | 行情封面、数据插画、收盘简报（文档） |
+| 🎧 音乐 | 专辑封面、MV 氛围镜头、企划案（文档） |
+| 🎬 漫剧 | 角色三视图、分镜镜头、本集剧本（文档） |
+| 🧑‍🎨 人像 | 氛围写真、职业形象照、国风人像 |
+| 🏮 国潮 | 节气海报、品牌主视觉 |
+| 📝 文案 | 周报、口播脚本、合同要点、课程大纲（全文档） |
+
+模板数据在 `frontend\src\data\scenarios.ts`，加热新场景只改这个文件（`kind` 决定出图 / 出片 / 出文档）。
+
+### 顶部场景主视觉（大图）
+
+中栏顶部是一张随场景切换的横向主视觉大图（`frontend\src\components\ScenarioHero.vue`），结构对齐聚合平台的 Hero 区：
+
+- **左**：金色徽标行（场景工作流 / 参数已配好）、大标题（如「电商整套素材」+ AI 角标）、一句话说明、三步流程标签、两个操作按钮（`套用「首条模板」` / `查看 N 个模板`）。
+- **右**：场景主图，深色渐变从左侧压暗保证文字可读，主体留在右侧。
+- **底部胶片条**：8 个场景缩略图，点一下即切场景，当前场景带金色描边。
+- **同步关系**：大图、胶片条、场景库三处共用一个 `activeSceneId`（在 `Workbench.vue` 里）。点场景库的卡片会同步换大图；鼠标划过场景库卡片时大图先做**悬停预览**，移开回到已选场景；大图里点「套用」等价于选中该场景的第一条模板，会一并切模型、比例、风格与提示词。
+
+主图是 8 张 1600×900 的 JPG，放在 `frontend\public\heroes\<sceneId>.jpg`，构建时原样拷进 `dist\heroes\`。换图直接覆盖同名文件即可，文案（标题 / 说明 / 三步流程）在 `frontend\src\data\heroes.ts`。
+
+**文档任务**（`task_type=doc`）走 `POST /api/jobs`，`mode=doc`（兼容 `t2d`）、`model_id=llm-doc|mock-doc`，`params` 支持 `format(markdown|outline)`、`length(short|standard|long)`、`tone`、`audience`。产物是 `.md`，任务卡里会直接渲染标题 / 分节 / 表格并给出「打开 / 下载 / 复制全文」。没配 `LLM_API_KEY` 时用「本地模拟 · 文档引擎」即可跑通整条链路。
+
+## 账号、登录与积分
+
+工作台默认要求登录，账号存在 MySQL 的 `ai_users` 表，密码用 bcrypt(cost 10) 存储，登录态是 HMAC-SHA256 无状态令牌（默认 7 天）。
+
+| 项 | 值 |
+| --- | --- |
+| 演示账号 | `demo` / `demo123456`（用户 ID 固定 `local-user`，承接加鉴权之前的历史项目与任务） |
+| 注册赠送 | 300 积分（`SIGNUP_BONUS_POINTS` 可改） |
+| 令牌密钥 | `.env` 的 `AUTH_SECRET`，改完所有旧令牌立即失效 |
+| 令牌有效期 | `AUTH_TOKEN_TTL_HOURS`，默认 168 小时 |
+
+**积分怎么扣**：提交任务时按模型单价预扣，任务失败 / 审核拦截 / 取消会**自动全额退还**（幂等，一条 consume 只退一次），退还通过 SSE `points.updated` 实时刷新顶栏余额。余额不足时接口返回 `402 + code=insufficient_points`，前端会弹出充值面板。
+
+| 模型 | 每次扣积分 |
+| --- | --- |
+| Seedream 4.0 / GPT-Image-1 / FLUX 1.1 / 可灵图像 | 20 / 35 / 28 / 25（`n>1` 按张数乘） |
+| Seedance 1.0 Pro / 可灵视频 | 350 / 400 |
+| 文档 LLM | 2 |
+| ComfyUI（自建算力） | 0，免费 |
+| 本地模拟 图像 / 视频 / 文档 | 5 / 15 / 3（演示价，便于验收扣费链路） |
+
+充值套餐（100 积分 ≈ ¥1）：体验包 1000/¥9.9、创作包 5000/¥45、工作室 20000/¥168。**本地是模拟支付**：点「购买」直接到账，不产生真实扣款；接真实支付时把 `POST /api/points/recharge` 换成下单 + 回调即可，`store.AdjustPoints` 已经是原子的加/减积分实现。
+
+## 管理后台
+
+顶栏头像菜单里点「管理后台」（只有 `role=admin` 能看到），左侧五个子页，`返回创作工作台` 回到原来的创作界面。
+
+| 子页 | 能做什么 |
+| --- | --- |
+| 数据概览 | 用户 / 任务 / 成功失败 / 积分余额与消耗、近 7 天任务柱状图、模型用量 Top5、最近注册 |
+| 用户管理 | 搜索（用户名 / 昵称 / 邮箱）、按角色与状态筛选、分页；行内调积分、重置密码、设/撤管理员、停用/恢复、删除（级联删项目·任务·资产·流水）；点账号看详情抽屉（资料编辑 + 最近流水 + 最近任务） |
+| 积分流水 | 全站账单，按类型（消费 / 充值 / 退还 / 注册赠送 / 后台调整）与关键词筛选 |
+| 模型与定价 | 每个模型单独启用停用、改展示名、描述、单价（元）、排序，行内保存；显示厂商是否已配 Key |
+| 系统配置 | 站点名、首页公告、开放注册开关、注册赠送积分、令牌有效期、充值套餐（最多 8 档）编辑；下半部分是只读运行环境与三方 Key 配置状态 |
+
+**写在数据库里**：配置存 `ai_settings`（key/value），改完立即生效，不需要重启；`seed` 只补缺失的模型，**不会覆盖**后台改过的名称 / 单价 / 启用状态。
+
+**管理员从哪来**：种子会把演示账号 `demo` 提为管理员（已存在也升级），注册用户默认是普通创作者；在用户管理里可以把任意账号设为管理员。
+
+**安全兜底**：不能停用 / 删除自己，不能把最后一个管理员降级或删除；停用后该账号的令牌立即 403「账号已停用」；删除账号在一个事务里连带清理 assets → jobs → projects → point_logs。
+
+**公开配置**：`GET /api/settings/public` 只回站点名、公告、是否开放注册、注册赠送积分，供登录页与工作台公告条使用；关闭注册后 `POST /api/auth/register` 直接 403。
+
+## 主要接口
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/health` | MySQL / Redis / FFmpeg 状态（公开） |
+| GET | `/api/providers`、`/api/models` | 厂商就绪度、模型与 capabilities（含 `points_cost`，公开） |
+| POST | `/api/auth/register`、`/api/auth/login`、`/api/auth/logout` | 注册 / 登录 / 退出 |
+| GET | `/api/auth/me` | 当前用户 |
+| GET | `/api/points/summary`、`/logs`、`/packages` | 余额、积分流水、充值套餐 |
+| POST | `/api/points/recharge` | 模拟充值 `{package_id}` |
+| CRUD | `/api/projects` | 项目（工作区，按登录用户隔离） |
+| GET/POST | `/api/jobs` | 任务列表 / 提交生成（预扣积分，402 不足） |
+| POST | `/api/jobs/{id}/cancel`、`/retry` | 取消（幂等，自动退还）/ 重试（新 ID，重新扣费） |
+| GET/POST/DELETE | `/api/assets` | 资产库与上传（按用户隔离） |
+| POST | `/api/agent/plan` | Agent 分镜拆解 |
+| GET | `/api/events` | SSE 实时事件（`?token=` 传令牌） |
+| GET | `/api/settings/public` | 公开站点配置（站点名 / 公告 / 是否开放注册 / 赠送积分） |
+| GET | `/api/admin/overview` | 后台概览统计 |
+| GET/PATCH/DELETE | `/api/admin/users`、`/api/admin/users/{id}` | 用户列表（q/status/role/分页）、详情、改资料·角色·状态、删号 |
+| POST | `/api/admin/users/{id}/points`、`/password` | 后台调积分（`delta` + `reason`）、重置密码 |
+| GET | `/api/admin/logs` | 全站积分流水（kind / q / 分页） |
+| GET/PATCH | `/api/admin/models`、`/api/admin/models/{id}` | 模型列表（含停用）、改启用·名称·描述·单价·排序 |
+| GET/PUT | `/api/admin/settings` | 系统配置读写（含只读 env 与 `auth_secret` 掩码） |
+| GET | `/media/*` | 生成结果与上传素材静态文件 |
+
+除公开接口外都需要 `Authorization: Bearer <token>`；越权访问别人的项目 / 任务 / 资产返回 403，非管理员访问 `/api/admin/*` 返回 403「需要管理员权限」。
+
+## 常见问题
+
+- **端口被占**：`start-all.ps1` 会先探测；8080/5173 已监听就跳过，不会重复启动。
+- **后端起来了但页面 0 个模型**：多是浏览器缓存了旧包，`Ctrl+R` 强刷；仍异常就看后端窗口的数据库连接日志。
+- **视频任务没有封面**：检查 `ffmpeg` 是否在 PATH（`ffmpeg -version`），`/api/health` 的 ffmpeg 应为 ok。
+- **想换端口**：改 `.env` 的 `APP_PORT` 后同步 `frontend\vite.config.ts` 的代理目标。
+- **生产部署**：`npm run build` 后把 `frontend\dist` 交给 `deploy\nginx.conf` 反代，SSE 的 `proxy_buffering off` 必须保留。
+
+## 开发约定
+
+- 后端分层：`api`（HTTP）→ `store`（SQL）→ `adapters`（厂商）→ `queue/worker`（异步）→ `sse`（推送），业务逻辑不要写进 handler。
+- 新增厂商：实现 `internal/adapters.Adapter` 的 `Submit / Poll / Cancel`，在 `adapters.New` 注册，再往 `seed` 加模型即可，前端无需改代码。
+- 状态机用 `UPDATE ... WHERE status IN (...)` 做乐观锁，禁止在应用层读出再写回。
+- 前端所有请求走 `src/api/index.ts`，状态放 Pinia store，组件不直接 fetch。
