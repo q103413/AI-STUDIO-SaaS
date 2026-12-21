@@ -67,24 +67,25 @@ C:\aistudio
 │  │  ├─ agent\              分镜规划（prompt → shots）
 │  │  ├─ seed\               种子数据（11 个模型 + demo 账号，只补缺失）
 │  │  └─ api\                router / handlers / jobs / points / auth / admin / events
-│  ├─ bin\ai-studio-server.exe   构建产物（不入库）
-│  └─ storage\               产物与上传（不入库）：images / videos / docs / refs / thumbs
+│  ├─ bin\ai-studio-server.exe   后端可执行文件（**已入库**，14.6MB，可直接跑；改代码后自行重新 build 覆盖）
+│  └─ storage\               产物与上传（**已入库**，12 个文件 8.4MB）：images / videos / docs / refs / thumbs
 ├─ frontend\                 Vue3 前端
 │  ├─ src\views\             AuthView / Workbench / AdminView
 │  ├─ src\components\        业务组件（见 §9）+ admin\ 五个子页
 │  ├─ src\stores\            auth / workbench / sse / ui / admin
-│  ├─ src\data\              scenarios.ts（8 场景 24 模板）、heroes.ts（大图文案）
+│  ├─ src\data\              scenarios.ts（8 场景 25 模板）、heroes.ts（大图文案）
 │  ├─ public\heroes\         8 张场景主视觉 1600×900 jpg（入库）
-│  └─ dist\                  构建产物（不入库）
+│  ├─ public\thumbs\         17 张示例库预览图 640×480 jpg（入库）
+│  └─ dist\                  构建产物（**已入库**，2.3MB，nginx 可直接指到这里）
 ├─ scripts\                  dev-backend.ps1 / dev-frontend.ps1 / start-all.ps1 / stop-all.ps1
 ├─ deploy\nginx.conf         生产反代示例
 ├─ deploy\seed-data.sql      数据库快照（结构 + 数据，53 行，见 §6.1）
 ├─ .trae\rules\project_rules.md   早期协作规则
 ├─ backend_legacy\           第 0 轮原型后端（保留参考，不参与构建）
 ├─ frontend_legacy\          第 0 轮原型前端（保留参考，不参与构建）
-├─ tools\                    redis/nginx 等本地二进制（1.3GB，**不入库**）
+├─ tools\                    redis / mysql / nginx / ffmpeg 本地二进制（1.3GB，**不入库**）；`make-thumbs.ps1` + `README.md` 已入库
 ├─ go.zip / mysql.zip / redis.zip / nginx.zip   离线安装包（340MB，**不入库**）
-├─ .env                      真实配置，含密钥（**不入库**）
+├─ .env                      真实配置，含密钥（**不入库**，克隆后复制 .env.example 改名即可）
 ├─ .env.example              配置模板（入库）
 ├─ README.md                 使用说明（入库）
 ├─ AGENTS.md                 开发铁律与踩坑（入库，改代码前必读）
