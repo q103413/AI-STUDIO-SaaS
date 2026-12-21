@@ -47,15 +47,24 @@ C:\aistudio
 │  │  ├─ api\          HTTP 路由与处理器
 │  │  └─ db\           连接、schema、迁移
 │  ├─ migrations\
-│  └─ bin\ai-studio-server.exe
+│  ├─ bin\ai-studio-server.exe   已入库，克隆下来可直接跑
+│  └─ storage\                   已入库（示例素材与产物，资产卡片能打开原文件）
 ├─ frontend\           Vue 3 + TS + Pinia + Tailwind 深色工作台
-│  └─ src\{views,components,stores,api,types,data}
-│     └─ data\scenarios.ts  场景模板库（8 场景 / 25 条模板）
+│  ├─ src\{views,components,stores,api,types,data}
+│  │  └─ data\scenarios.ts  场景模板库（8 场景 / 25 条模板）
+│  ├─ public\{heroes,thumbs}  场景大图 8 张 + 示例库预览图 17 张
+│  └─ dist\                   已入库，nginx / 任意静态服务器指到这里就能开生产态
 ├─ scripts\            启动/停止脚本
-├─ deploy\nginx.conf   生产反代配置（SSE 已关闭缓冲）
-├─ tools\              redis 等随项目自带的本地件
-└─ .env                真实配置（含密钥，勿提交）；.env.example 是模板
+├─ deploy\             nginx.conf 生产反代 + seed-data.sql 数据库快照
+├─ docs\PROJECT_MEMORY.md   全量交接文档
+└─ tools\              本地运行时（mysql/redis/nginx/ffmpeg 1.3GB 不入库，见 tools/README.md）
 ```
+
+### 仓库里有什么
+
+仓库是**开箱可用**的：`backend\bin\ai-studio-server.exe`、`frontend\dist\`、`backend\storage\`（示例素材与已生成产物）、`deploy\seed-data.sql` 都在里面，克隆后装好 MySQL/Redis 就能直接起来，不必先编译。改代码后按 §开发命令重新 build 覆盖即可。
+
+只有三类东西不在仓库：`node_modules`（`npm install` 重装）、`tools\` 里的运行时二进制（1.3GB，下载地址见 `tools\README.md`）、`.env`（**故意不入库**，防止你后面填的三方 Key 被提交；克隆后复制 `.env.example` 改名为 `.env` 再填）。
 
 ## 配置三方模型
 
