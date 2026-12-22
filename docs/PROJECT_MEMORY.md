@@ -272,13 +272,14 @@ C:\aistudio
 
 **技术**：Vue 3 `<script setup>` + TS + Pinia + Vue Router（`/` 单页，`ui.view` 切视图）+ Tailwind（自定义 `ink/brand/aqua/ok/warn/bad` 色板、`brand-grad`、`brand-grad-x`、`fade-up/pop/breathe/drift/sheen/float/float-slow/spin-slow/gradient-x/pulse-soft/toast-bar/beam` 动画、`glow-aqua/glow-warn` 阴影）。
 
-**视图**（第 10 轮起 `App.vue` 用 `ui.view` 六视图切换：`AuthView / AdminView / HomeView / Workbench / AgentStudio / Gallery`，登录后默认 `home`；仍无 vue-router，靠 `ui.view` 驱动）
+**视图**（第 12 轮起 `App.vue` 用 `ui.view` 七视图切换：`AuthView / AdminView / HomeView / Workbench / AgentStudio / Gallery / ModelStudio`，登录后默认 `home`；仍无 vue-router，靠 `ui.view` 驱动）
 - `AuthView.vue`：未登录时的左右分栏登录/注册（`lg` 以下只留表单），注册页签受 `ui.registerEnabled` 控制；第 6 轮起左侧是「品牌 logo 光环 + 渐变大标题 + 8 场景大图马赛克（漂浮动画）+ 8/25/11 数字统计 + 三条亮点」，表单卡顶有流动渐变线，输入框 `group-focus-within` 图标变色。
-- `HomeView.vue`（第 8 轮新增）：创作首页，登录后默认落地页。精简顶导航（logo + 积分胶囊 + 「进入工作台」+ 头像下拉[成就/充值/退出]）+ `HomeHero`（电影级 Hero）/ `HomeStats`（真实统计 + 最近使用）/ `StudioEntries`（四创作入口）/ `TemplateCarousel`（精选模板横滚）/ `RecentWorks`（最近创作画廊）+ 页脚；Teleport 挂 `PointsPanel`、`Achievements`。`onMounted` 调 `api.jobs({ limit: 60 })`（不传 project_id = 返回当前用户全部任务）算统计与最近作品。`enterStudio('agent')` 已改跳 `ui.goAgent()`。
+- `HomeView.vue`（第 8 轮新增）：创作首页，登录后默认落地页。精简顶导航（logo + 积分胶囊 + 「进入工作台」+ 头像下拉[成就/充值/退出]）+ `HomeHero`（电影级 Hero）/ `HomeStats`（真实统计 + 最近使用）/ `StudioEntries`（第 12 轮起五创作入口：图像/视频/文档/Agent/3D 模型工坊）/ `TemplateCarousel`（精选模板横滚）/ `RecentWorks`（最近创作画廊）+ 页脚；Teleport 挂 `PointsPanel`、`Achievements`。`onMounted` 调 `api.jobs({ limit: 60 })`（不传 project_id = 返回当前用户全部任务）算统计与最近作品。`enterStudio('agent')` 已改跳 `ui.goAgent()`，`enterStudio('modelstudio')` 跳 `ui.goModelStudio()`。
 - `Workbench.vue`：三栏工作台（下方结构）。
 - `AdminView.vue`：管理后台外壳，左导航 5 项 + 内容区，`返回创作工作台`。
 - `AgentStudio.vue`（第 10 轮新增）：可视化工作流编辑器，见「Agent Studio / Creative Gallery」小节。
 - `Gallery.vue`（第 10 轮新增）：作品画廊 + 素材资产管理中心，见「Agent Studio / Creative Gallery」小节。
+- `ModelStudio.vue`（第 12 轮新增）：3D 模型工坊，Three.js 查看器，见「第 12 轮 · 3D Model Studio」小节。
 
 **工作台三栏**
 - 左：功能模式（自由创作 / Agent 分镜）→ `ModelPicker` → `DynamicParamForm`（完全由 capabilities 渲染）→ 参考图槽。
@@ -400,7 +401,7 @@ C:\aistudio
 
 ---
 
-## 12. 迭代历史（11 轮，已全部完成并验收）
+## 12. 迭代历史（12 轮，已全部完成并验收）
 
 1. **第 1 轮 · 工作台本体**：Go 后端（11 个模型、适配器、Redis 队列、ffmpeg、SSE）+ Vue3 深色三栏工作台 + 图像/视频/文档三类任务 + 8 场景 24 模板 + Agent 分镜 + 积分扣费 + 资产库；Windows 本地装好 Go/Node/MySQL/Redis/ffmpeg，写了启动脚本与 README/AGENTS。
 2. **第 2 轮 · 注册登录 + 积分体系**：`ai_users`、bcrypt、HMAC 令牌、邀请赠送、积分流水、充值套餐、`PointsPanel`、`AuthView`。
@@ -447,6 +448,12 @@ C:\aistudio
     - 本轮修复 2 项性能问题：① `AssetManager.vue` 网格缩略视频无 `preload` 会立即拉全量视频源 → 加 `preload="metadata"` + `:poster="a.thumb_url"`；② `App.vue` 6 个视图同步 import、Vue Flow（~254 kB）打进首屏 → `AdminView`/`AgentStudio`/`Gallery` 改 `defineAsyncComponent` 按需加载，首屏主包 647 kB → 313 kB，Agent Studio 独立 chunk 254 kB、AdminView 59 kB、Gallery 24 kB。
     - 交付物：`docs/QA_REPORT_R11.md`（页面验收报告 / 视觉问题清单 / 修复记录 / 功能测试报告 / TS 检查 / 生产构建 / 未完成事项 7 份合一）；`npm run typecheck` + `npm run build` 通过（dist 主包 313.34 kB + 3 异步 chunk，共 1679 modules）。
     - 未完成事项：① 历史遗留乱码任务标题 `??????????:????????,???????`（后端无 `DELETE /api/jobs/:id` 单删，需 admin 清空或手动 SQL 清理）；② Playwright 自动化未引入（第 10/11 轮用内置浏览器 + omni_device_use 手工验收，如需可后续评估）；③ admin 数据概览顶栏显示的是当前用户积分而非全站统计（minor UX，可后续调整）。
+12. **第 12 轮 · 前沿 AI 技术实验室：3D Model Studio（纯前端 + Three.js，后端零改动，任务状态机不动）**：
+    - 技术选型：`three@0.188.0` + `@types/three@0.188.0`（经 npmmirror 安装）；WebGPU 渲染器经评估本轮不用（仍实验性，留作后续 Preview），用成熟稳定的 `WebGLRenderer`；环境贴图用 `RoomEnvironment` + `PMREMGenerator` 让金属/玻璃材质有真实反射；5 个产品模板用程序化几何体（零外部依赖，不依赖外部模型文件）。
+    - 3D Model Studio：`views/ModelStudio.vue`（TopBar + 左模板栏 + 中画布 + 右控制面板）+ `components/modelstudio/ModelViewer.vue`（Three.js 核心查看器）+ `data/modelStudioDefs.ts`（5 产品模板 build 函数 + 12 材质色板 + 4 光照预设 + 4 环境预设）。功能全齐：上传 GLB/GLTF/OBJ（GLTFLoader/OBJLoader）、OrbitControls 旋转/缩放/平移、材质预览 + 颜色切换、光照切换（影棚/暖/冷/戏剧）、环境背景切换（深空黑/影棚灰/纯净白/紫蓝渐变）、模型信息（顶点/三角面/尺寸）、线框模式、网格辅助线、全屏（requestFullscreen 失败兜底）、重置视角；5 个产品展示模板（智能手机/跑车/运动鞋/三人沙发/现代塔楼，对应电子/汽车/鞋服/家居/建筑）。本阶段只做真实 3D 展示与交互，不做 AI 3D 生成。
+    - 视图接入：`ui.view` 六视图 → 七视图（加 `'modelstudio'` + `goModelStudio()`）；`App.vue` 加 `ModelStudio` defineAsyncComponent（three.js 隔离成独立 chunk，首屏主包不变）；`TopBar` 导航加「3D Studio」按钮；首页 `StudioEntries` 加第 5 个「3D Model Studio」入口卡片（`enterStudio('modelstudio')` → `goModelStudio()`），网格改 `xl:grid-cols-5`，补齐窄屏（<768px 顶栏导航隐藏）的可达入口。
+    - 代码分割：ModelStudio chunk 695.86 kB（gzip 177.64 kB，three.js 按需加载），首屏主包 314.88 kB 不变，共 1692 modules。
+    - 验收：5 模板切换（建筑模板实测 168 顶点/84 三角面）、材质颜色（金色 #f59e0b）、光照（暖光）、环境（紫蓝渐变背景）、线框（开/关 chip 状态切换）、网格（开/关）、上传 .obj（36 顶点/12 三角面/1×1×1 尺寸，白色立方体渲染）、390×844 竖屏无横向溢出（左右栏自动收起、画布全宽）、WebGL 不支持时 error 状态（try/catch + statusText 兜底）全部实测通过；`npm run typecheck` + `npm run build` 通过。demo 积分不变（3D 展示纯前端，不调后端生成接口）。
 
 ---
 
@@ -485,6 +492,7 @@ C:\aistudio
 31. **生成节点后连线不渲染，多半是 edge 的 source/target 与 node 的 id 对不上**：`makeNode(type,...)` 内部若再 `uid(type)` 生成新 id，而边用预先生成的 `startId` 作 source，两者随机值不同 → Vue Flow 解析不到 source 节点，`.vue-flow__edges` 直接为空（DOM 里只有 `.vue-flow__edge-labels`）。→ 边用的 id 必须和节点的 id 是同一个；`makeNode` 增加可选 `id` 参数显式传入。
 32. **自动布局若内部也 `pushUndo`，会让「撤销」退不到位**：规划流程 = 先 `pushUndo`（空态）→ 生成节点 → `autoLayout()`，若 `autoLayout` 再 `pushUndo`（7 节点未布局态），undo 先回退的是「布局」而非「规划」，表现像「点了撤销没反应」。→ `autoLayout(recordUndo = true)` 加开关，规划内部传 `false`。
 33. **网格里的缩略视频无 `preload="metadata"` 会立即拉全部视频源**：`AssetManager` 素材网格每个 `<video :src>` 若不带 `preload`，浏览器会立即下载所有视频全量（几十 MB 白烧首屏带宽）；`JobCard` 成功态已经写了 `preload="metadata"` + `poster` 所以没事。→ 网格缩略视频统一 `preload="metadata"` + `:poster="thumb_url"`，点击预览时再全量加载；图片侧统一 `loading="lazy"` 兜底。
+34. **three.js 的类型坑**：① `THREE.Material` 基类型没有 `map` 属性，遍历 `mesh.material` 释放贴图时直接 `m.map` 报 TS2339 → 断言成 `THREE.MeshStandardMaterial` 再取 `map`；② `GLTFLoader/OBJLoader.load` 的 onError 回调参数被 TS 推断为 `{}`，`e.message` 报 TS2339 → 显式标注 `(e: unknown)` + `e instanceof Error ? e.message : '...'`；③ Vite dev 首次按需 `import('three')` 编译较慢（>2.5s），浏览器验收时异步组件 chunk 还没加载完，`getState` 可能读到旧视图 DOM → 点击进入 3D Studio 后至少等 4s 再断言 canvas/stage，别把「还没加载完」当成「没跳转」。
 
 ---
 

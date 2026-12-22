@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ArrowUpRight, FileText, Image as ImageIcon, Video as VideoIcon, Workflow } from 'lucide-vue-next'
+import { ArrowUpRight, Box, FileText, Image as ImageIcon, Video as VideoIcon, Workflow } from 'lucide-vue-next'
 import { heroImage } from '@/data/heroes'
 
 const emit = defineEmits<{
-  (e: 'enter', type: 'image' | 'video' | 'doc' | 'agent'): void
+  (e: 'enter', type: 'image' | 'video' | 'doc' | 'agent' | 'modelstudio'): void
 }>()
 
 const ENTRIES = [
@@ -51,6 +51,17 @@ const ENTRIES = [
     ring: 'group-hover:border-warn/70 group-hover:shadow-[0_20px_60px_-24px_rgba(251,191,36,.7)]',
     chip: 'text-warn border-warn/35 bg-warn/15',
   },
+  {
+    type: 'modelstudio' as const,
+    title: '3D Model Studio',
+    zh: '3D 模型工坊',
+    desc: '上传 GLB / GLTF / OBJ，旋转缩放与材质背景展示',
+    img: heroImage('finance'),
+    icon: Box,
+    tone: 'brand',
+    ring: 'group-hover:border-brand/70 group-hover:shadow-[0_20px_60px_-24px_rgba(124,92,255,.8)]',
+    chip: 'text-brand-soft border-brand/35 bg-brand/15',
+  },
 ]
 </script>
 
@@ -62,10 +73,10 @@ const ENTRIES = [
           <p class="section-title mb-1.5">Create Anything</p>
           <h2 class="text-[22px] md:text-[26px] font-bold tracking-tight text-txt">选择一个工作室开始</h2>
         </div>
-        <p class="hidden md:block text-[12px] text-faint">图片 · 视频 · 文档 · Agent 全链路</p>
+        <p class="hidden md:block text-[12px] text-faint">图片 · 视频 · 文档 · Agent · 3D 全链路</p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         <button
           v-for="e in ENTRIES"
           :key="e.type"

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   Activity,
+  Box,
   ChevronDown,
   Coins,
   Command,
@@ -195,6 +196,14 @@ async function logout() {
         @click="ui.goGallery()"
       >
         <Images class="w-3.5 h-3.5" />画廊
+      </button>
+      <button
+        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
+        :class="ui.view === 'modelstudio' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
+        title="3D 模型工坊：上传与展示 GLB / GLTF / OBJ 模型"
+        @click="ui.goModelStudio()"
+      >
+        <Box class="w-3.5 h-3.5" />3D Studio
       </button>
     </div>
 

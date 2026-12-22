@@ -3,7 +3,7 @@
 Windows 原生的全栈「图像 / 视频生成工作台」：Go 后端 + Vue 3 前端 + MySQL + Redis + FFmpeg，全部依赖直接装在系统里，不使用 Docker。
 三方大模型（火山方舟 / OpenAI 兼容 / 可灵 / 本地 ComfyUI）通过统一适配器接入，**密钥由你自己填在 `.env` 里**；不填 Key 时用内置「本地模拟」引擎也能把队列、SSE、资产库整条链路跑通。
 
-> 📘 **接手先读 [`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md)**：环境版本、端口、`.env` 全表、7 张表、39 个接口、前端结构、8 场景 25 模板、模型定价、账号现状、十一轮迭代记录、33 条踩坑、从零还原步骤，全在一个文件里。
+> 📘 **接手先读 [`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md)**：环境版本、端口、`.env` 全表、7 张表、39 个接口、前端结构、8 场景 25 模板、模型定价、账号现状、十二轮迭代记录、34 条踩坑、从零还原步骤，全在一个文件里。
 > 改代码前另读 [`AGENTS.md`](AGENTS.md)：权限 / 积分 / 状态机铁律与前端视觉规范。
 
 ## 一键启动
@@ -167,6 +167,16 @@ SIGNUP_BONUS_POINTS=300    # 新用户注册赠送积分
 - **验收结论**：16 页全部通过，六档视口（1920 / 1440 / 1366 / 1024 / 768×1024 / 390×844）零横向溢出；异常状态（Loading / Skeleton / Empty / Error / Success / Disabled + Queued / Processing / Failed / Cancelled / Retrying / Blocked）全覆盖。
 - **视频懒加载**：素材网格缩略视频加 `preload="metadata"` + 封面，首屏不再白拉全量视频。
 - **视图按需加载**：Agent Studio / 画廊 / 管理后台改 `defineAsyncComponent` 代码分割，首屏主包 647 kB → 313 kB（-52%）。
+
+## 3D Model Studio · 专业 3D 模型展示（第 12 轮）
+
+顶栏「3D Studio」或首页「3D Model Studio」进入，基于 Three.js 的专业 3D 模型查看与展示工具（本阶段只做真实 3D 展示与交互，不含 AI 3D 生成）：
+
+- **上传模型**：支持 GLB / GLTF / OBJ（GLTFLoader / OBJLoader），自动适配视角与材质。
+- **5 个产品展示模板**：智能手机（电子）/ 跑车（汽车）/ 运动鞋（鞋服）/ 三人沙发（家居）/ 现代塔楼（建筑），程序化几何体零外部依赖。
+- **完整交互**：旋转 / 缩放 / 平移（OrbitControls）、材质预览 + 12 色切换、4 组光照预设（影棚 / 暖 / 冷 / 戏剧）、4 组环境背景（深空黑 / 影棚灰 / 纯净白 / 紫蓝渐变）、模型信息（顶点 / 三角面 / 尺寸）、线框模式、网格辅助线、全屏、重置视角。
+- **真实反射**：RoomEnvironment + PMREMGenerator 环境贴图，金属 / 玻璃材质有真实反射。
+- **按需加载**：three.js 隔离成独立 chunk（gzip ~178 kB），首屏主包不受影响。
 
 ## 场景库与文档生成
 
