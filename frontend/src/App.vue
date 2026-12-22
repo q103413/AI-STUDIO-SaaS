@@ -9,7 +9,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { setUnauthorizedHandler } from '@/api'
 
-// 重量级视图按需加载：Agent Studio（Vue Flow）、画廊（瀑布流）、管理后台、3D 模型工坊（Three.js）、AI 画布（Konva）、Astra 体验（marked/highlight.js）、AI 导演工作站
+// 重量级视图按需加载：Agent Studio（Vue Flow）、画廊（瀑布流）、管理后台、3D 模型工坊（Three.js）、AI 画布（Konva）、Astra 体验（marked/highlight.js）、AI 导演工作站、3D 世界工坊（Gaussian Splatting）
 // 仅在首次进入对应视图时拉取 chunk，减小首屏 bundle。
 const AdminView = defineAsyncComponent(() => import('@/views/AdminView.vue'))
 const AgentStudio = defineAsyncComponent(() => import('@/views/AgentStudio.vue'))
@@ -19,6 +19,7 @@ const CanvasView = defineAsyncComponent(() => import('@/views/CanvasView.vue'))
 const AstraView = defineAsyncComponent(() => import('@/views/AstraView.vue'))
 const MultimodalView = defineAsyncComponent(() => import('@/views/MultimodalView.vue'))
 const DirectorView = defineAsyncComponent(() => import('@/views/DirectorView.vue'))
+const GaussianStudio = defineAsyncComponent(() => import('@/views/GaussianStudio.vue'))
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -34,6 +35,7 @@ const showCanvas = computed(() => ui.view === 'canvas')
 const showAstra = computed(() => ui.view === 'astra')
 const showMultimodal = computed(() => ui.view === 'multimodal')
 const showDirector = computed(() => ui.view === 'director')
+const showGaussian = computed(() => ui.view === 'gaussian')
 
 onMounted(async () => {
   // 令牌失效（后端重启换了 secret / 过期）时统一回到登录页
@@ -71,6 +73,7 @@ onMounted(async () => {
   <AstraView v-else-if="showAstra" />
   <MultimodalView v-else-if="showMultimodal" />
   <DirectorView v-else-if="showDirector" />
+  <GaussianStudio v-else-if="showGaussian" />
   <Workbench v-else />
 
   <ToastHost />

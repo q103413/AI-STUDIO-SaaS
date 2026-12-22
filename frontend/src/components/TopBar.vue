@@ -15,6 +15,7 @@ import {
   Layers,
   LayoutDashboard,
   LogOut,
+  Orbit,
   PenTool,
   Plus,
   RefreshCw,
@@ -240,6 +241,14 @@ async function logout() {
         @click="ui.goDirector()"
       >
         <Clapperboard class="w-3.5 h-3.5" />Director
+      </button>
+      <button
+        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
+        :class="ui.view === 'gaussian' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
+        title="3D 世界工坊：Gaussian Splatting 场景查看器"
+        @click="ui.goGaussian()"
+      >
+        <Orbit class="w-3.5 h-3.5" />3D World
       </button>
     </div>
 

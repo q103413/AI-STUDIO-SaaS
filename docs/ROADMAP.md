@@ -71,7 +71,7 @@ Manage          —— 作品画廊 / 资产管理 / 我的项目 / 积分中心
 | **12.0** | 安全修复 | 移除 git 追踪的 storage/exe、加固 .env.example、seed 补注释 | ⏳ 本计划批准后执行 |
 | **12.1** | 设计系统 + 导航分组 + Next-Gen Lab 首页 | Design Tokens、深浅主题、三大分组导航、StateView 组件、Lab 首页落地页 | ⏳ |
 | 12.2 | 3D Model Studio | 已完成，12.10 复核资源释放 | ✅ |
-| 12.3 | 3D Gaussian Splatting Viewer | 高斯泼溅查看器（WebGL2、GPU 释放、上传大小限制） | ⏳ |
+| 12.3 | 3D Gaussian Splatting Viewer | 高斯泼溅查看器（WebGL2、GPU 释放、上传大小限制） | ✅ |
 | 12.4 | AI Canvas | 已完成 | ✅ |
 | 12.5 | Astra Intelligence Studio | 已完成 | ✅ |
 | 12.6 | Multimodal Intelligence Lab | 已完成 | ✅ |

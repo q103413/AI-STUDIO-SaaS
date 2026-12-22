@@ -76,7 +76,7 @@ function scrollToTemplates() {
   document.getElementById('templates')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-function enterStudio(type: 'image' | 'video' | 'doc' | 'agent' | 'modelstudio' | 'canvas' | 'astra' | 'multimodal' | 'director') {
+function enterStudio(type: 'image' | 'video' | 'doc' | 'agent' | 'modelstudio' | 'canvas' | 'astra' | 'multimodal' | 'director' | 'gaussian') {
   // Agent Studio 已升级为独立的可视化工作流编辑器
   if (type === 'agent') {
     ui.goAgent()
@@ -105,6 +105,11 @@ function enterStudio(type: 'image' | 'video' | 'doc' | 'agent' | 'modelstudio' |
   // AI Director 是专业 AI 导演工作站
   if (type === 'director') {
     ui.goDirector()
+    return
+  }
+  // 3D 世界工坊是 Gaussian Splatting 场景查看器
+  if (type === 'gaussian') {
+    ui.goGaussian()
     return
   }
   const map: Record<string, HomeEntry> = {

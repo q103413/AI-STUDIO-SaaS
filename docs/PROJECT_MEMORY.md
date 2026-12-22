@@ -1,7 +1,7 @@
 # AI Studio Workbench · 项目全量记忆（交接 / 还原手册）
 
 > 这份文档的唯一目的：**换一台机器、换一个人、过半年回来，只看这一个文件就能把这个项目完整跑起来并继续迭代。**
-> 最后更新：2026-12-22（第 1～12 轮迭代全部完成，第 12 轮含 3D Model Studio / AI Canvas / Astra / Multimodal Lab / AI Director 五模块）。命令、端口、账号、坑点都以本文为准；与代码冲突时以代码为准，并回来更新本文。
+> 最后更新：2026-12-22（第 1～12 轮迭代全部完成，第 12 轮含 3D Model Studio / AI Canvas / Astra / Multimodal Lab / AI Director / 3D World Studio 六模块）。命令、端口、账号、坑点都以本文为准；与代码冲突时以代码为准，并回来更新本文。
 
 ---
 
@@ -272,9 +272,9 @@ C:\aistudio
 
 **技术**：Vue 3 `<script setup>` + TS + Pinia + Vue Router（`/` 单页，`ui.view` 切视图）+ Tailwind（自定义 `ink/brand/aqua/ok/warn/bad` 色板、`brand-grad`、`brand-grad-x`、`fade-up/pop/breathe/drift/sheen/float/float-slow/spin-slow/gradient-x/pulse-soft/toast-bar/beam` 动画、`glow-aqua/glow-warn` 阴影）。
 
-**视图**（第 12 轮起 `App.vue` 用 `ui.view` 十一视图切换：`AuthView / AdminView / HomeView / Workbench / AgentStudio / Gallery / ModelStudio / CanvasView / AstraView / MultimodalView / DirectorView`，登录后默认 `home`；仍无 vue-router，靠 `ui.view` 驱动）
+**视图**（第 12 轮起 `App.vue` 用 `ui.view` 十二视图切换：`AuthView / AdminView / HomeView / Workbench / AgentStudio / Gallery / ModelStudio / CanvasView / AstraView / MultimodalView / DirectorView / GaussianStudio`，登录后默认 `home`；仍无 vue-router，靠 `ui.view` 驱动）
 - `AuthView.vue`：未登录时的左右分栏登录/注册（`lg` 以下只留表单），注册页签受 `ui.registerEnabled` 控制；第 6 轮起左侧是「品牌 logo 光环 + 渐变大标题 + 8 场景大图马赛克（漂浮动画）+ 8/25/11 数字统计 + 三条亮点」，表单卡顶有流动渐变线，输入框 `group-focus-within` 图标变色。
-- `HomeView.vue`（第 8 轮新增）：创作首页，登录后默认落地页。精简顶导航（logo + 积分胶囊 + 「进入工作台」+ 头像下拉[成就/充值/退出]）+ `HomeHero`（电影级 Hero）/ `HomeStats`（真实统计 + 最近使用）/ `StudioEntries`（第 12 轮起九创作入口：图像/视频/文档/Agent/3D 模型工坊/AI 画布/Astra/多模态实验室/AI 导演工作站）/ `TemplateCarousel`（精选模板横滚）/ `RecentWorks`（最近创作画廊）+ 页脚；Teleport 挂 `PointsPanel`、`Achievements`。`onMounted` 调 `api.jobs({ limit: 60 })`（不传 project_id = 返回当前用户全部任务）算统计与最近作品。`enterStudio('agent')` 跳 `ui.goAgent()`，`enterStudio('modelstudio')` 跳 `ui.goModelStudio()`，`enterStudio('canvas')` 跳 `ui.goCanvas()`，`enterStudio('astra')` 跳 `ui.goAstra()`，`enterStudio('multimodal')` 跳 `ui.goMultimodal()`，`enterStudio('director')` 跳 `ui.goDirector()`。
+- `HomeView.vue`（第 8 轮新增）：创作首页，登录后默认落地页。精简顶导航（logo + 积分胶囊 + 「进入工作台」+ 头像下拉[成就/充值/退出]）+ `HomeHero`（电影级 Hero）/ `HomeStats`（真实统计 + 最近使用）/ `StudioEntries`（第 12 轮起十创作入口：图像/视频/文档/Agent/3D 模型工坊/AI 画布/Astra/多模态实验室/AI 导演工作站/3D 世界工坊）/ `TemplateCarousel`（精选模板横滚）/ `RecentWorks`（最近创作画廊）+ 页脚；Teleport 挂 `PointsPanel`、`Achievements`。`onMounted` 调 `api.jobs({ limit: 60 })`（不传 project_id = 返回当前用户全部任务）算统计与最近作品。`enterStudio('agent')` 跳 `ui.goAgent()`，`enterStudio('modelstudio')` 跳 `ui.goModelStudio()`，`enterStudio('canvas')` 跳 `ui.goCanvas()`，`enterStudio('astra')` 跳 `ui.goAstra()`，`enterStudio('multimodal')` 跳 `ui.goMultimodal()`，`enterStudio('director')` 跳 `ui.goDirector()`，`enterStudio('gaussian')` 跳 `ui.goGaussian()`。
 - `Workbench.vue`：三栏工作台（下方结构）。
 - `AdminView.vue`：管理后台外壳，左导航 5 项 + 内容区，`返回创作工作台`。
 - `AgentStudio.vue`（第 10 轮新增）：可视化工作流编辑器，见「Agent Studio / Creative Gallery」小节。
@@ -284,6 +284,7 @@ C:\aistudio
 - `AstraView.vue`（第 12 轮新增）：GPT-6.3 Astra 多模态理解体验页，见「第 12 轮 · Astra」小节。
 - `MultimodalView.vue`（第 12 轮新增）：多模态体验中心（图片/视频/音频理解 + 时间轴字幕），见「第 12 轮 · Multimodal Lab」小节。
 - `DirectorView.vue`（第 12 轮新增）：AI 导演工作站（分镜/故事板/时间轴/场景/角色/镜头运动），见「第 12 轮 · AI Director」小节。
+- `GaussianStudio.vue`（第 12 轮新增）：3D 世界工坊，Gaussian Splatting 真实渲染查看器，见「第 12 轮 · 3D World Studio」小节。
 
 **工作台三栏**
 - 左：功能模式（自由创作 / Agent 分镜）→ `ModelPicker` → `DynamicParamForm`（完全由 capabilities 渲染）→ 参考图槽。
@@ -487,6 +488,16 @@ C:\aistudio
     - 视图接入：`ui.view` 十视图 → 十一视图（加 `'director'` + `goDirector()`）；`App.vue` 加 DirectorView 异步组件；TopBar 加 Clapperboard 图标「Director」按钮；首页 StudioEntries 加第 9 个「AI Director」入口卡片（网格 `2xl:grid-cols-8` 改 `2xl:grid-cols-5`，因入口增至 9 个）。
     - 验收：页面结构（标题/创意输入/空态/示例/参数/演示编排标注）、真实 AI 分镜（点「体验汽车宣传片示例」→ 后端返回 4 镜头 title「建立场景/主体特写/动作推进/情绪转折」+ 模型名 + 时长 5s，S1-S4 卡片）、十项展示全部出现（真实 AI 分镜徽章 + 导演编排为演示徽章 + Storyboard/Shot List/Timeline/Scene Manager/Character Reference/镜头运动/创意分析/故事大纲/背景音乐/生成计划）、选中镜头编辑（S2 选中 + 镜头运动 static→orbit 生效）、旁白编辑即时生效、添加镜头（4→5）/删除镜头（5→4 重排）、场景添加（2→3）/角色添加（1→2）、390×844 无横向溢出全部实测通过；`npm run typecheck` + `npm run build` 通过（DirectorView chunk 28.17 kB / gzip 10.27 kB）。demo 积分不变（纯前端组织 + 复用现有 plan 接口，不扣分）。
 
+17. **第 12 轮 · 3D World Studio（Gaussian Splatting 查看器，纯前端，后端零改动）**：
+    - 定位：用户特别点名的 P0 功能（另外两个 P0「3D Model Studio」「AI Canvas」已完成），真实浏览器 3DGS 查看器。**只做真实 3DGS 展示与交互，不做 AI 3D 生成**。
+    - 技术选型：需求原文要求「优先选成熟、维护活跃、许可证允许商业使用的方案，不要自行编写完整 Gaussian Splatting 渲染引擎」。选定 `@mkkellogg/gaussian-splats-3d@0.4.7`（MIT，Three.js 版 SuperSplat，作者即 PlayCanvas SuperSplat 作者，正是需求点名的方案）。three@0.188.0 复用 3D Model Studio 已装的依赖。
+    - 文件：`types/gaussian-splats-3d.d.ts`（自写 `declare module`，库无 .d.ts）、`scripts/gen-demo-splat.mjs`（程序化生成演示 .splat 场景，Node 脚本）、`public/splats/demo.splat`（内置「环形星云」演示场景，30000 splats / 937.5 KB，**程序化生成非照片扫描，但每个 splat 含 3D 位置 + 3 轴缩放 + RGBA + 旋转四元数，是真实 Gaussian Splatting 数据**，绝非普通点云或静态图片冒充）、`data/gaussianDefs.ts`（GaussianScene 类型 + VIEW_PRESETS 4 视角预设 + QUALITY 3 档 + UPLOAD_MAX_BYTES 200MB + estimateSplatCount）、`stores/gaussian.ts`（场景列表 + 收藏 + 渲染设置 + 上传校验，localStorage['ai-studio-gaussian']）、`components/gaussian/GaussianViewer.vue`（Viewer 封装：加载/进度/错误/空态覆盖层 + 资源释放）、`views/GaussianStudio.vue`（TopBar + 左场景列表 + 中画布 + 右场景与渲染参数 + 底部操作提示）。
+    - **关键实现点（踩坑已验）**：① `sharedMemoryForWorkers:false` + `gpuAcceleratedSort:false`（规避 SharedArrayBuffer COOP/COEP CORS，README 明确推荐两者同设 false）；② 退出视图/切换场景调 `viewer.dispose()`（async，释放 renderer/splatMesh/controls/sortWorker/resizeObserver，最完整资源释放入口）；③ 库 **无 `getSplatCount` 方法**（只有 `getSceneCount`），高斯点数改用「.splat 每点固定 32 字节 → size/32」估算；④ `addSplatScene` 的 `onProgress` 回调签名是 `(percentComplete 0-100, label, loaderStatus)`，不是 `(progress, loaded, total)`；⑤ `.splat` 生成脚本里 `buf.writeFloatLE` 必须带 offset（不带时全部从 offset 0 覆盖写）。
+    - 功能：3DGS 场景列表（内置演示 + 用户上传 .ply/.splat/.ksplat，单文件 ≤200MB 仅本地预览不上传服务器）、加载进度条、实时渲染、鼠标旋转/缩放/平移、全屏、视角复位、场景切换、收藏、场景信息（格式/大小/高斯点数）、渲染设置（高斯点大小/渲染质量 3 档/自动旋转）、视角预设（斜 45°/正面/俯视/侧面）、错误处理、WebGL2 能力检测提示、移动端 WebGL2 兼容回退。
+    - 视图接入：`ui.view` 十一视图 → 十二视图（加 `'gaussian'` + `goGaussian()`）；`App.vue` 加 GaussianStudio defineAsyncComponent（gaussian-splats-3d 隔离成独立 chunk）；TopBar 加 Orbit 图标「3D World」按钮；首页 StudioEntries 加第 10 个「3D World Studio」入口卡片（`enterStudio('gaussian')` → `goGaussian()`）。
+    - 代码分割：GaussianStudio chunk 268.19 kB（gzip 73.06 kB，gaussian-splats-3d + 复用 three 按需加载），首屏主包不变。
+    - 验收：场景加载（30,000 splats 正确显示 + progressiveLoad 分段请求 8 次 ok）、WebGL2 上下文创建成功（canvas 932×836 自适应）、自动旋转开关、视角预设切换（俯视高亮）、收藏切换、高斯点大小 slider（1.00×→2.00×）、390×844 无横向溢出、退出视图 canvas/rootElement 移除无报错；`npm run typecheck` + `npm run build` 通过。demo 积分不变（纯前端，不扣分）。
+
 ---
 
 ## 13. 踩过的坑（血泪清单，改代码前必看）
@@ -527,6 +538,7 @@ C:\aistudio
 34. **three.js 的类型坑**：① `THREE.Material` 基类型没有 `map` 属性，遍历 `mesh.material` 释放贴图时直接 `m.map` 报 TS2339 → 断言成 `THREE.MeshStandardMaterial` 再取 `map`；② `GLTFLoader/OBJLoader.load` 的 onError 回调参数被 TS 推断为 `{}`，`e.message` 报 TS2339 → 显式标注 `(e: unknown)` + `e instanceof Error ? e.message : '...'`；③ Vite dev 首次按需 `import('three')` 编译较慢（>2.5s），浏览器验收时异步组件 chunk 还没加载完，`getState` 可能读到旧视图 DOM → 点击进入 3D Studio 后至少等 4s 再断言 canvas/stage，别把「还没加载完」当成「没跳转」。
 35. **konva 的类型坑 + 自动化环境 resize 限制**：① `Konva.Node` 不能直接传给 `Transformer.nodes()`（要求 `Shape[] | Group`）和 `Layer.add()`（要求 `Shape | Group | Layer`）→ `buildNode` 返回类型声明为 `Konva.Shape | null`，`transformer.nodes(nodes as Konva.Shape[])`；② `loadImage` 返回 `HTMLImageElement | null` 时 `new Konva.Image({ image })` 报 null 不匹配 → 返回类型声明非空 `HTMLImageElement`；③ 记录拖拽起点后要在下文读 `scale` → `drawStart` 类型定义一次性带 `scale` 字段，别用 `{...drawStart, scale}` 扩展（TS2353 会报多余属性）。④ **内置浏览器里 `Emulation.setDeviceMetricsOverride` 改 viewport 不派发 `window.resize`，且 tab 不可见时 rAF 暂停导致 `ResizeObserver` 也不触发**（手动改容器宽度 `fired=0`）→ 窄屏下 Konva Stage 无法在自动化环境验证自适应重绘，但代码本身「ResizeObserver + window resize 双兜底」正确、真实可见浏览器正常；验收窄屏只验证「无横向溢出」（`body.scrollWidth <= innerWidth`），别把「canvas 内部没重绘」误判为代码 bug。
 36. **Pinia store 新增方法（如 `goAstra`/`goMultimodal`）在 dev server HMR 下不会热更新到已挂载组件**：TopBar 引用的 store 实例仍是旧版本，点击报 `Uncaught TypeError: $setup.ui.goAstra is not a function`，页面停在原地。→ 改完 `stores/ui.ts` 等 Pinia store 后，浏览器验收前**必须重启 dev server**（杀掉 5173 进程再 `npm run dev`），reload 页面不一定够；这也是「点击没反应」的常见根因，先看 `tab.dev.logs()` 确认是否 `xxx is not a function` 再动手改别的。另：marked 的 `parse()` 返回类型是 `string | Promise<string>`（同步模式用 `as string` 断言）；highlight.js 按需注册语言（`highlight.js/lib/core` + 具体语言模块），并 import `highlight.js/styles/github-dark.css` 提供 token 配色。
+37. **`@mkkellogg/gaussian-splats-3d` 的三个坑**：① 库**没有 `getSplatCount()` 方法**（只有 `getSceneCount()`），读高斯点数报 `viewer.getSplatCount is not a function` → 用「.splat 每点固定 32 字节 → size/32」估算（.ply/.ksplat 无法仅凭大小估算，显示「—」）；② `addSplatScene` 的 `options.onProgress` 回调签名是 `(percentComplete, percentCompleteLabel, loaderStatus)`，其中 **percentComplete 是 0-100 不是 0-1**、第 3 参是状态枚举不是「已加载点数」→ 进度条要 `p / 100`，别把第 3 参当 total；③ `sharedMemoryForWorkers` 默认 `true` 依赖 SharedArrayBuffer，项目没配 COOP/COEP 响应头会报 `SharedArrayBuffer transfer requires self.crossOriginIsolated` → 构造 Viewer 时**必须 `sharedMemoryForWorkers:false` + `gpuAcceleratedSort:false`**（README 推荐两者同设 false 走纯 CPU/WASM 排序）。另：库的 `dispose()` 会 `document.body.removeChild(rootElement)`，切换场景用「dispose 后重建」而非 `removeSplatScene`（后者会重建 splatMesh 复杂易错）；自写 Node 脚本生成 .splat 时 `Buffer.writeFloatLE` 必须带 offset（不带则全部从 offset 0 覆盖写，产出全 0 文件）。
 
 ---
 

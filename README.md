@@ -216,7 +216,19 @@ SIGNUP_BONUS_POINTS=300    # 新用户注册赠送积分
 - **诚实演示编排**：创意分析 / 故事大纲 / 场景 / 角色 / 镜头运动 / 旁白 / 背景音乐 / 生成计划等导演级内容后端暂未返回，前端组织成可编辑的「演示编排」（黄色徽章明确标注），绝不伪装 AI 生成；未实现角色一致性等复杂能力，仅提供可交互演示原型。
 - **零依赖**：复用 lucide 图标 + Tailwind，独立 chunk gzip ~10 kB。
 
+## 3D World Studio · Gaussian Splatting 查看器（第 12 轮）
+
+顶栏「3D World」或首页「3D World Studio」进入，真实的浏览器端 3D Gaussian Splatting 场景查看器（**本阶段只做真实 3DGS 展示与交互，不做 AI 3D 生成**）：
+
+- **成熟渲染引擎**：`@mkkellogg/gaussian-splats-3d`（MIT，Three.js 版 SuperSplat，作者即 PlayCanvas SuperSplat 作者），不自行编写渲染引擎。
+- **支持格式**：上传 `.ply` / `.splat` / `.ksplat`（单文件 ≤ 200 MB，纯本地 blob 解析、不上传服务器）；内置「环形星云」程序化演示场景（30000 splats，真实 Gaussian Splatting 数据）。
+- **交互**：鼠标旋转 / 缩放 / 平移、全屏、视角复位、场景切换、收藏、自动旋转、视角预设（斜 45°/正面/俯视/侧面）、高斯点大小调节、渲染质量三档。
+- **场景信息**：格式 / 大小 / 高斯点数。
+- **性能与安全**：`sharedMemoryForWorkers:false` 规避跨域隔离依赖，移动端 / 无 WebGPU 用 WebGL2 兼容方案，WebGL2 能力检测提示，退出视图 `dispose()` 完整释放 GPU 资源；WebGPU 作为后续可选增强路线。
+- 独立 chunk gzip ~73 kB（复用 three 依赖）。
+
 ## 场景库与文档生成
+
 
 界面顶部「场景库」内置 8 个场景、25 条模板，点场景 → 选模板即自动配好**模型 / 比例 / 风格 / 参数 / 提示词**：
 
