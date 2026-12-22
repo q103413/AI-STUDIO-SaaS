@@ -16,6 +16,8 @@ export const useUiStore = defineStore('ui', () => {
   const pointsOpen = ref(false)
   // 命令面板（Ctrl+K）：顶栏按钮、全局快捷键共用
   const paletteOpen = ref(false)
+  // 成就墙（我的创作）：顶栏头像菜单、命令面板共用
+  const achievementsOpen = ref(false)
   // 顶层视图：工作台 / 管理后台
   const view = ref<'workbench' | 'admin'>('workbench')
   // 站点公开配置（后台可改）：公告、是否开放注册、注册赠送积分
@@ -50,6 +52,7 @@ export const useUiStore = defineStore('ui', () => {
     toasts,
     pointsOpen,
     paletteOpen,
+    achievementsOpen,
     view,
     site,
     siteName,
@@ -64,6 +67,8 @@ export const useUiStore = defineStore('ui', () => {
     openPalette: () => (paletteOpen.value = true),
     closePalette: () => (paletteOpen.value = false),
     togglePalette: () => (paletteOpen.value = !paletteOpen.value),
+    openAchievements: () => (achievementsOpen.value = true),
+    closeAchievements: () => (achievementsOpen.value = false),
     goWorkbench: () => {
       view.value = 'workbench'
       // 后台可能改过公告 / 注册开关，回来时重新拉一次公开配置

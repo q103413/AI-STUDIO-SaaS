@@ -6,9 +6,12 @@ import {
   FileText,
   Image as ImageIcon,
   Layers,
+  LayoutGrid,
+  Lightbulb,
   Loader2,
   Megaphone,
   Search,
+  Shuffle,
   Sparkles,
   Video as VideoIcon,
   Wand2,
@@ -27,10 +30,13 @@ import Lightbox from '@/components/Lightbox.vue'
 import JobCard from '@/components/JobCard.vue'
 import AssetPanel from '@/components/AssetPanel.vue'
 import StoryboardPanel from '@/components/StoryboardPanel.vue'
+import WelcomeBanner from '@/components/WelcomeBanner.vue'
+import Achievements from '@/components/Achievements.vue'
 import { useWorkbenchStore } from '@/stores/workbench'
 import { useSseStore } from '@/stores/sse'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
+import { useMeStore } from '@/stores/me'
 import { ApiError } from '@/api'
 import { EXAMPLES, SCENARIOS, type ExampleItem, type Scenario, type ScenarioTemplate } from '@/data/scenarios'
 import type { Asset, Job, LightboxItem, Shot, TaskType } from '@/types'
@@ -39,6 +45,7 @@ const store = useWorkbenchStore()
 const sse = useSseStore()
 const ui = useUiStore()
 const auth = useAuthStore()
+const me = useMeStore()
 
 const params = reactive<Record<string, unknown>>({})
 const refImages = ref<string[]>([])
@@ -100,6 +107,7 @@ watch(
 onMounted(async () => {
   // 换账号后 store 里可能还留着上一个人的项目与任务，先清空再拉数据
   store.reset()
+  me.load()
   try {
     await store.bootstrap()
     sse.connect(() => store.currentProjectId, (evt, payload) => store.applySSE(evt, payload))
@@ -123,6 +131,7 @@ async function onSubmit(payload: { prompt: string; negative: string; style: stri
       ref_images: refImages.value,
       ratio: params.ratio ? String(params.ratio) : undefined,
     })
+    me.recordGeneration()
     ui.ok('任务已提交', `${res.model.display_name} · 扣除 ${res.points_cost} 积分，余额 ${res.balance}`)
     if (!res.provider_ready) ui.info('该模型 Key 未配置', '可在项目根目录 .env 中填写后重启后端')
     composer.value?.clear()
@@ -151,6 +160,7 @@ async function onGenerateShots(shots: Shot[]) {
         ref_images: refImages.value,
         ratio: shot.ratio,
       })
+      me.recordGeneration()
     }
     ui.ok('分镜任务已全部提交', `共 ${shots.length} 个镜头`)
   } catch (e) {
@@ -328,8 +338,13 @@ function onAssetPreview(asset: Asset) {
 }
 
 /* ---------- 命令面板（Ctrl+K） ---------- */
-function onPaletteScene(id: string) {
+function onSelectScene(id: string) {
   activeSceneId.value = id
+  me.recordScene(id)
+}
+
+function onPaletteScene(id: string) {
+  onSelectScene(id)
   const s = SCENARIOS.find((x) => x.id === id)
   if (s) ui.info(`已切到「${s.name}」场景`, s.tagline)
 }
@@ -348,6 +363,7 @@ function onPaletteRandom() {
   const e = EXAMPLES[Math.floor(Math.random() * EXAMPLES.length)]
   const s = SCENARIOS.find((x) => x.id === e.scenarioId)
   if (!s) return
+  me.recordInspire()
   void onApplyScenario({ scenario: s, template: e.template, kind: e.kind })
 }
 
@@ -408,6 +424,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey))
 /* ---------- 场景模板套用 ---------- */
 async function onApplyScenario(p: { scenario: Scenario; template: ScenarioTemplate; kind: TaskType }) {
   activeSceneId.value = p.scenario.id
+  me.recordScene(p.scenario.id)
   store.applyPreset({
     title: `${p.scenario.name} · ${p.template.title}`,
     kind: p.kind,
@@ -519,17 +536,24 @@ function onHeroOpenTemplates(id: string) {
             <X class="w-3 h-3" />
           </button>
         </div>
+        <WelcomeBanner
+          :username="auth.user?.username ?? ''"
+          :display-name="auth.displayName"
+          @random="onPaletteRandom"
+          @inspire="composer?.inspire()"
+          @library="openLibrary('')"
+        />
         <ScenarioHero
           v-if="store.mode === 'free'"
           :scene-id="heroSceneId"
-          @select="activeSceneId = $event"
+          @select="onSelectScene"
           @apply="onHeroApply"
           @open-templates="onHeroOpenTemplates"
         />
         <ScenarioGallery
           v-if="store.mode === 'free'"
           :active-id="activeSceneId"
-          @activate="activeSceneId = $event"
+          @activate="onSelectScene"
           @preview="previewSceneId = $event"
           @open="openLibrary"
         />
@@ -642,19 +666,50 @@ function onHeroOpenTemplates(id: string) {
             <button class="btn-ghost h-7 px-3 text-[11.5px]" @click="jobQuery = ''">清空搜索</button>
           </div>
 
-          <div v-else class="h-full min-h-[320px] flex flex-col items-center justify-center gap-3 text-center">
-            <div class="w-14 h-14 rounded-2xl bg-brand/10 border border-brand/25 grid place-items-center aurora-ring">
-              <Sparkles class="w-6 h-6 text-brand-soft" />
+          <div v-else class="h-full min-h-[340px] flex flex-col items-center justify-center gap-4 text-center px-4">
+            <div class="relative">
+              <div class="absolute inset-0 -m-4 rounded-full bg-brand/20 blur-2xl animate-breathe pointer-events-none" />
+              <div class="relative w-16 h-16 rounded-2xl bg-brand/10 border border-brand/25 grid place-items-center aurora-ring shadow-glow">
+                <Sparkles class="w-7 h-7 text-brand-soft" />
+              </div>
             </div>
             <div>
-              <p class="text-sm text-txt">开始你的第一次生成</p>
-              <p class="text-[12px] text-faint mt-1 leading-relaxed">
-                上方「场景库」一键套用电商 / 萌宠 / 财经 / 音乐 / 漫剧模板；也可左侧选模型、中间写提示词，Ctrl + Enter 提交。
-              </p>
-              <p class="text-[11px] text-faint mt-2 flex items-center justify-center gap-1.5 flex-wrap">
-                按 <span class="kbd">Ctrl</span> + <span class="kbd">K</span> 打开命令面板 · 按 <span class="kbd">/</span> 聚焦输入框
+              <p class="text-[15px] font-semibold text-txt">开始你的第一次创作</p>
+              <p class="text-[12px] text-faint mt-1.5 leading-relaxed max-w-[360px]">
+                套用场景模板、写一句提示词，或交给「手气不错」随机来一发，30 秒内就能看到第一张成品。
               </p>
             </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-2.5">
+              <button class="cta-card flex items-center gap-2 h-11 pl-3 pr-4 rounded-xl border border-warn/30 bg-warn/10 text-[12.5px] text-warn" @click="onPaletteRandom">
+                <Shuffle class="w-4 h-4" />
+                <span class="font-medium">手气不错</span>
+              </button>
+              <button class="cta-card flex items-center gap-2 h-11 pl-3 pr-4 rounded-xl border border-brand/30 bg-brand/10 text-[12.5px] text-brand-soft" @click="openLibrary('')">
+                <LayoutGrid class="w-4 h-4" />
+                <span class="font-medium">逛示例库</span>
+              </button>
+              <button
+                v-if="store.mode === 'free'"
+                class="cta-card flex items-center gap-2 h-11 pl-3 pr-4 rounded-xl border border-aqua/30 bg-aqua/10 text-[12.5px] text-aqua"
+                @click="composer?.inspire()"
+              >
+                <Lightbulb class="w-4 h-4" />
+                <span class="font-medium">来点灵感</span>
+              </button>
+              <button
+                v-else
+                class="cta-card flex items-center gap-2 h-11 pl-3 pr-4 rounded-xl border border-aqua/30 bg-aqua/10 text-[12.5px] text-aqua"
+                @click="store.mode = 'free'"
+              >
+                <Layers class="w-4 h-4" />
+                <span class="font-medium">切自由创作</span>
+              </button>
+            </div>
+
+            <p class="text-[11px] text-faint flex items-center justify-center gap-1.5 flex-wrap">
+              按 <span class="kbd">Ctrl</span> + <span class="kbd">K</span> 打开命令面板 · 按 <span class="kbd">/</span> 聚焦输入框
+            </p>
           </div>
         </div>
 
@@ -716,5 +771,8 @@ function onHeroOpenTemplates(id: string) {
       :items="lightboxItems"
       @use-ref="onUseRef"
     />
+
+    <!-- 成就墙：我的创作 -->
+    <Achievements />
   </div>
 </template>

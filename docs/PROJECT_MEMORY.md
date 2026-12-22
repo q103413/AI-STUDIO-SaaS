@@ -296,6 +296,8 @@ C:\aistudio
 | `PointsPanel.vue` | 积分弹窗：余额、流水（含「后台调整」）、充值套餐 |
 | `TopBar.vue` | 品牌（`.logo-orbit` 光环 + `text-grad`）、项目切换、环境芯片（MySQL lg / Redis xl / FFmpeg 2xl）、实时通道、`命令面板 Ctrl K` 按钮（md 起显示图标+K，2xl 才显示文字）、刷新、积分胶囊（余额数字滚动 + `.flash-ok` 闪框）、头像菜单（admin 才显示「管理后台」） |
 | `ToastHost.vue` | 全局 toast：左侧色条 + 图标底 + 底部 `.toast-bar` 4.2s 进度条，`pointer-events-none` 容器；进入动画只用 `translate/scale`（不依赖 opacity） |
+| `WelcomeBanner.vue` | 第 7 轮新增：每日欢迎横幅（登录后中栏顶部、公告条下方）。按 `localStorage['ai-studio-welcome:<username>']` 记当天已看、`今天不再显示` 关闭；时段问候（早/午/晚）+ 一句场景化建议 + 三个快捷 CTA（手气不错 / 来点灵感 / 逛示例库），顶部 `.brand-grad-x` 流光 + `.hero-spark` 光点 |
+| `Achievements.vue` | 第 7 轮新增：成就墙弹层（`ui.achievementsOpen` 控制，`Teleport to body`、`z-[85]`）。头像 + 昵称 + 称号徽章（`me.rank`）+ 4 张统计卡（累计生成 / 探索场景 / 收藏示例 / 已解锁成就）+ 8 个成就网格（已解锁彩色发光、未解锁灰显 + 进度条 `n/target`）；Esc 关闭 |
 
 **全局快捷键与实时提醒（第 6 轮）**
 - `Ctrl/Cmd + K`：切命令面板（`Workbench.onGlobalKey`，顶栏按钮同样调 `ui.togglePalette()`）。
@@ -307,12 +309,13 @@ C:\aistudio
 - `stores/auth.ts`：登录态、令牌持久化、`/auth/me`。
 - `stores/workbench.ts`：models / projects / jobs / assets / 筛选 / `applyPreset`（按 `kind` + `provider_ready` 选模型）/ `applySSE`。
 - `stores/sse.ts`：`EventSource` 连接、断线重连、按 `currentProjectId` 重连。
-- `stores/ui.ts`：`view`（workbench/admin）、`paletteOpen` + `openPalette/closePalette/togglePalette`、站点配置 `site/siteName/announcement/registerEnabled/signupBonus`、`openPoints()`、toast（`Toast` 类型已导出）。
+- `stores/ui.ts`：`view`（workbench/admin）、`paletteOpen` + `openPalette/closePalette/togglePalette`、`achievementsOpen` + `openAchievements/closeAchievements`、站点配置 `site/siteName/announcement/registerEnabled/signupBonus`、`openPoints()`、toast（`Toast` 类型已导出）。
+- `stores/me.ts`（第 7 轮新增）：本地创作统计 + 成就。`localStorage['ai-studio-me:<username>']`（`{generations, scenes[], inspires}`）+ `localStorage['ai-studio-ach:<username>']`（已解锁成就 id 数组）；`ACHIEVEMENTS` 8 个（生成 1/10/25、场景 3/6、收藏 1/5、灵感 1）；`load()` 静默补解锁达标项、`recordGeneration/recordScene/recordInspire/recordFav` 埋点后 `check()` 弹「解锁成就」toast；收藏数实时读 `localStorage['ai-studio-fav-examples']`；`rank` computed 按解锁数给称号（新晋 / 入门 / 进阶 / 传奇创作者）。
 - `stores/admin.ts`：后台五个子页的数据与操作。
 - `types/index.ts`：`LightboxItem { id; url; type: 'image'|'video'; title?; prompt?; poster? }`。
 
 **样式工具类（`src/style.css`，第 6 轮补齐）**
-- `.aurora`（极光 + 26px 点阵 + 顶部渐变细线）、`.orb` 光球、`.bg-noise`、`.text-grad` / `.text-grad-warm`（流动渐变文字）、`.glow-brand`、`.shine`（hover 扫光）、`.logo-orbit`（logo 旋转光环）、`.hero-beam` / `.hero-spark`（主视觉光效）、`.kbd`（键帽）、`.scrollbar-none`、`.palette-panel`、`.composer-glow` / `.composer-drop`、`.toast-bar`、`.flash-ok`；末尾 `@media (prefers-reduced-motion: reduce)` 统一关掉上述循环动画。
+- `.aurora`（极光 + 26px 点阵 + 顶部渐变细线）、`.orb` 光球、`.bg-noise`、`.text-grad` / `.text-grad-warm`（流动渐变文字）、`.glow-brand`、`.shine`（hover 扫光）、`.logo-orbit`（logo 旋转光环）、`.hero-beam` / `.hero-spark`（主视觉光效）、`.kbd`（键帽）、`.scrollbar-none`、`.palette-panel`、`.composer-glow` / `.composer-drop`、`.toast-bar`、`.flash-ok`、`.topbar-beam`（顶栏底部流动光带）、`.welcome-card`（欢迎横幅 hover 点亮描边）、`.ach-unlocked`（已解锁成就发光）、`.cta-card`（空态快捷卡 hover 抬升）；末尾 `@media (prefers-reduced-motion: reduce)` 统一关掉上述循环动画。
 
 **示例库与标签（第 5 轮）**
 - 数据侧：`scenarios.ts` 的 `ScenarioTemplate` 增 `tags: string[]` + `thumb?: string`；`EXAMPLES` 把 25 条模板摊平成 25 个示例（id 形如 `ecom-1`），`buildTagGroups()` 从真实数据里取四组标签的值（场景 / 类型 / 风格 / 比例），保证不会出现空结果标签。
@@ -364,13 +367,13 @@ C:\aistudio
 
 | 用户名 | 密码 | 角色 | 积分 | 备注 |
 | --- | --- | --- | --- | --- |
-| `demo` | `demo123456` | admin | 2290 | 演示主账号，ID 固定 `local-user`，承接最早的项目与任务（第 6 轮验收时用本地模拟引擎生成 1 张图扣 5 分：2295 → 2290） |
+| `demo` | `demo123456` | admin | 2285 | 演示主账号，ID 固定 `local-user`，承接最早的项目与任务（第 6 轮 2295→2290、第 7 轮验收提交 1 个本地模拟图像任务再扣 5 分：2290→2285） |
 | `visual` | （第 2 轮建的验收号） | user | 295 | 界面验收留存的资产 |
 | `tester281` | — | user | 300 | 第 3 轮后台测试号（调过积分后已还原） |
 
 ---
 
-## 12. 迭代历史（6 轮，已全部完成并验收）
+## 12. 迭代历史（7 轮，已全部完成并验收）
 
 1. **第 1 轮 · 工作台本体**：Go 后端（11 个模型、适配器、Redis 队列、ffmpeg、SSE）+ Vue3 深色三栏工作台 + 图像/视频/文档三类任务 + 8 场景 24 模板 + Agent 分镜 + 积分扣费 + 资产库；Windows 本地装好 Go/Node/MySQL/Redis/ffmpeg，写了启动脚本与 README/AGENTS。
 2. **第 2 轮 · 注册登录 + 积分体系**：`ai_users`、bcrypt、HMAC 令牌、邀请赠送、积分流水、充值套餐、`PointsPanel`、`AuthView`。
@@ -384,6 +387,12 @@ C:\aistudio
    - 提示词区：`PromptComposer.vue` 加「灵感」（随机场景化提示词，图像/视频/文档三套）、「润色」（本地规则补画质/结构词 + 前置风格）、「历史」（localStorage 最多 10 条，可清空）、字数 `n/1000`、聚焦/拖拽光晕、整块可拖入参考图。
    - 示例库：`ExampleLibrary.vue` 加收藏（localStorage + 星标 + 「只看收藏」）、「手气不错」随机套用、Esc 关闭。
    - 其他：`JobCard`/`AssetPanel` 点图预览 + 资产搜索；`ScenarioHero` 扫光与光点；`TopBar` 命令面板按钮 + logo 光环 + 积分数字滚动 + `.flash-ok`；`ToastHost` 重做（左侧色条 / 图标底 / 4.2s 进度条）；`AuthView` 重做左侧（场景马赛克 + 数字统计 + 渐变标题）并修正「24 条模板 → 25」；顺带修复 `ScenarioHero` 的 `via-ink-950/72`、`Lightbox` 的 `bg-black/92` 这类不生成的非 5 倍数透明度。
+7. **第 7 轮 · 留存闭环与沉浸感（纯前端 + localStorage，后端零改动）**：
+   - 成就系统：`stores/me.ts` 本地统计（`generations / scenes / inspires`）+ 8 个成就（`ACHIEVEMENTS`：生成 1/10/25、场景 3/6、收藏 1/5、灵感 1）；`Achievements.vue` 成就墙弹层（头像菜单 / 命令面板「我的创作与成就」两个入口，`ui.openAchievements()`）；解锁实时 toast，`load()` 静默补解锁达标项（收藏数实时读 `ai-studio-fav-examples`）。
+   - 每日欢迎：`WelcomeBanner.vue`（中栏顶部、公告条下方），按账号 + 日期记「当天已看」，时段问候 + 场景化建议 + 三个快捷 CTA（手气不错 / 来点灵感 / 逛示例库）。
+   - 埋点：`Workbench` 提交成功 `recordGeneration`（含分镜每镜头）、切场景（hero/场景库/命令面板统一走 `onSelectScene`）`recordScene`、`onPaletteRandom` `recordInspire`；`PromptComposer.inspire()` `recordInspire`；`ExampleLibrary.toggleFav` 收藏后 `recordFav`。
+   - 空态引导：画布空态重做为「光晕图标 + 标题 + 说明 + 3 个 CTA 快捷卡（手气不错 / 逛示例库 / 来点灵感[自由创作]或切自由创作[分镜]）+ 键位提示」。
+   - 视觉：顶栏底部 `.topbar-beam` 流动光带、`.welcome-card` hover 点亮、`.ach-unlocked` 发光、`.cta-card` 悬浮抬升；命令面板加「我的创作与成就」命令。
 
 ---
 
@@ -413,6 +422,7 @@ C:\aistudio
 22. **Vue `<TransitionGroup>` 的 `enter-from-class="opacity-0 …"` 在 rAF 被暂停的环境里会永远停在 opacity 0** → Toast 进入动画只写 `translate/scale`，不用 `opacity-0`；依赖 `requestAnimationFrame` 删类的逻辑（含 leave 阶段）在内置浏览器里可能一直不执行，表现为 toast 不自动消失——是自动化环境现象，真实可见标签页里 rAF 正常。
 23. **内置浏览器里 `el.scrollTop = 700` 不触发 `scroll` 事件**（渲染帧被暂停），要验证滚动相关 UI（回到顶部按钮）就在 `evaluate` 里手动 `dispatchEvent(new Event('scroll'))`；同理 `getBoundingClientRect` 要在去掉进场动画后再量（`pop` 的 `scale(.97)` 会让坐标偏 ~15px，点坐标容易点空到遮罩上）。
 24. **全局快捷键不要抢输入框**：`/` 聚焦提示词前要排除 `INPUT/TEXTAREA/SELECT/contentEditable`，且弹层（灯箱 / 示例库 / 命令面板）打开时不触发；监听器在 `onBeforeUnmount` 移除。
+25. **`window.prompt` 会卡死内置浏览器的自动化**：点「新建项目」这类走 `window.prompt` 的按钮，原生对话框弹出后渲染进程挂起，`evaluate`/`click`/`getState`/`reload` 全部 `DEADLINE_EXCEEDED`，且 `getTab` 快照失败、`sendCdpCommand('Page.handleJavaScriptDialog')` 报 `Not attached to an active page`，几乎没有干净的恢复入口（`Tab.close()` 绑定失效、`Target.getTargets` 返回空）。→ 验收前先用 `evaluate` 覆盖 `window.prompt = () => '名称'` 再点（覆盖后不弹原生框）；更稳妥是直接 `evaluate` 里 `fetch` 调 API 完成「新建项目」这类动作，绕开 prompt；若已卡死，只能新开 tab 继续、让用户手动点掉旧 tab 的对话框。本项目「新建项目」建议后续换成页面内弹层，别用 `prompt`。
 
 ---
 

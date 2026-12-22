@@ -14,12 +14,15 @@ import {
 } from 'lucide-vue-next'
 import { EXAMPLES, KIND_LABEL, SCENARIOS, buildTagGroups, type ExampleItem } from '@/data/scenarios'
 import type { TaskType } from '@/types'
+import { useMeStore } from '@/stores/me'
 
 const props = withDefaults(defineProps<{ open: boolean; scene?: string }>(), { scene: '' })
 const emit = defineEmits<{
   (e: 'update:open', v: boolean): void
   (e: 'apply', item: ExampleItem): void
 }>()
+
+const me = useMeStore()
 
 const groups = buildTagGroups()
 const active = ref<Record<string, string[]>>({ scene: [], kind: [], style: [], ratio: [] })
@@ -52,6 +55,8 @@ function toggleFav(id: string) {
     /* 隐私模式下可能写入失败，忽略 */
   }
   if (onlyFav.value && isFav(id) === false && favs.value.length === 0) onlyFav.value = false
+  if (!isFav(id)) return
+  me.recordFav()
 }
 
 /** 打开时把外部传进来的场景 id 落到「场景」组上 */

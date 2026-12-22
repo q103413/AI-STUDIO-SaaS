@@ -15,6 +15,7 @@ import {
 } from 'lucide-vue-next'
 import type { AIModel } from '@/types'
 import { useUiStore } from '@/stores/ui'
+import { useMeStore } from '@/stores/me'
 
 const props = defineProps<{
   model: AIModel | null
@@ -31,6 +32,7 @@ const emit = defineEmits<{
 }>()
 
 const ui = useUiStore()
+const me = useMeStore()
 
 const prompt = ref('')
 const negative = ref('')
@@ -172,6 +174,7 @@ function inspire() {
     pick = pool[(pool.indexOf(pick) + 1) % pool.length]
   }
   prompt.value = pick
+  me.recordInspire()
   ui.info('已填入灵感提示词', '可以继续修改，或再点一次换一条')
   focusTextarea()
 }

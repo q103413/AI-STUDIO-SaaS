@@ -395,6 +395,47 @@
   }
 }
 
+/* ================= 顶栏 / 欢迎横幅 / 成就墙 ================= */
+/* 顶栏底部一道流动渐变光带（挂在 header 上） */
+.topbar-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(124, 92, 255, 0.65), rgba(34, 211, 238, 0.65), transparent);
+  background-size: 200% 100%;
+  animation: gradientX 7s ease infinite;
+  opacity: 0.6;
+}
+
+/* 每日欢迎横幅：hover 时点亮描边与光晕 */
+.welcome-card {
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.welcome-card:hover {
+  border-color: rgba(124, 92, 255, 0.45);
+  box-shadow: 0 18px 50px -32px rgba(124, 92, 255, 0.6);
+}
+
+/* 已解锁成就卡：柔和光晕 */
+.ach-unlocked {
+  box-shadow:
+    0 0 0 1px rgba(124, 92, 255, 0.28),
+    0 12px 40px -22px rgba(124, 92, 255, 0.6);
+}
+
+/* 空态快捷卡：悬浮抬升 + 光晕 */
+.cta-card {
+  transition: transform 0.2s cubic-bezier(0.22, 0.61, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.cta-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(124, 92, 255, 0.5);
+  box-shadow: 0 16px 40px -24px rgba(124, 92, 255, 0.8);
+}
+
 /* ================= 动效降级 ================= */
 @media (prefers-reduced-motion: reduce) {
   .aurora::before,
@@ -406,7 +447,8 @@
   .logo-orbit::before,
   .text-grad,
   .shine::before,
-  .toast-bar {
+  .toast-bar,
+  .topbar-beam {
     animation: none !important;
   }
   .shine::before {

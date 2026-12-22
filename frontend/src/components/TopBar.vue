@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Server,
   Sparkles,
+  Trophy,
   UserRound,
   Wifi,
   WifiOff,
@@ -143,6 +144,11 @@ function openAdmin() {
   ui.goAdmin()
 }
 
+function openAchievements() {
+  menuOpen.value = false
+  ui.openAchievements()
+}
+
 async function logout() {
   menuOpen.value = false
   await auth.logout()
@@ -152,6 +158,7 @@ async function logout() {
 
 <template>
   <header class="relative z-20 flex items-center gap-3 px-4 md:px-5 h-16 border-b border-line/80 bg-ink-900/70 backdrop-blur-xl">
+    <div class="topbar-beam" />
     <!-- 品牌 -->
     <div class="flex items-center gap-2.5 shrink-0">
       <div class="relative w-9 h-9 rounded-xl bg-brand-grad grid place-items-center shadow-[0_10px_30px_-12px_rgba(124,92,255,.9)] logo-orbit">
@@ -296,6 +303,12 @@ async function logout() {
           @click="openPoints"
         >
           <Coins class="w-4 h-4" />充值 / 积分流水
+        </button>
+        <button
+          class="w-full flex items-center gap-2 h-9 px-2.5 rounded-lg text-[12.5px] text-warn hover:bg-warn/10"
+          @click="openAchievements"
+        >
+          <Trophy class="w-4 h-4" />我的创作与成就
         </button>
         <button
           class="w-full flex items-center gap-2 h-9 px-2.5 rounded-lg text-[12.5px] text-bad hover:bg-bad/10"

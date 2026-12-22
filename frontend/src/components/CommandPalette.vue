@@ -15,6 +15,7 @@ import {
   Search,
   Shuffle,
   Sparkles,
+  Trophy,
   Wand2,
   X,
   Zap,
@@ -152,6 +153,16 @@ const commands = computed<Cmd[]>(() => {
       tone: 'text-warn bg-warn/15 border-warn/30',
       keywords: 'points recharge 积分 充值 流水',
       run: () => ui.openPoints(),
+    },
+    {
+      id: 'act-achievements',
+      group: '快捷操作',
+      label: '我的创作与成就',
+      desc: '生成 / 收藏 / 场景统计，点亮成就徽章',
+      icon: Trophy,
+      tone: 'text-warn bg-warn/15 border-warn/30',
+      keywords: 'achievements trophy 成就 统计 徽章 我的',
+      run: () => ui.openAchievements(),
     },
   )
 

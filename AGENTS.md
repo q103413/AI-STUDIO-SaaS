@@ -150,6 +150,13 @@
    - 顶栏 `TopBar.vue`：命令面板按钮（`md` 起显示图标 + `Ctrl K` 键帽，`2xl` 才显示「命令面板」文字），环境芯片按 lg/xl/2xl 逐级显示避免 1280 宽度换行；积分余额数字滚动（`shownBalance` + rAF 缓动 + `setTimeout` 兜底，后台标签页 rAF 暂停也能落到正确值）+ `.flash-ok`。
 12. **视觉特效（第 6 轮补齐，都在 `src/style.css` 与 `tailwind.config.js`）**：`.aurora`（极光 + 26px 点阵 + 顶线）、`.orb` 光球、`.text-grad` / `.text-grad-warm` 流动渐变字、`.logo-orbit` logo 光环、`.hero-beam` / `.hero-spark` 主视觉扫光与光点、`.shine` hover 扫光、`.kbd` 键帽、`.palette-panel`、`.composer-glow` / `.composer-drop`、`.toast-bar`、`.flash-ok`；`prefers-reduced-motion` 下循环动画全部关闭。**关键可见性（Toast、主图）不要依赖 `opacity:0` 的进场动画**；Toast 进入用 `translate/scale`，不要再加 `opacity-0`。
 13. **Tailwind 透明度只写 5 的倍数**：`/12 /72 /92 /98` 都不生成 CSS。第 6 轮踩到 `bg-black/92`（灯箱遮罩透明）与 `via-ink-950/72`（渐变中段失效），已改为 `/90`、`/70`。新增类后建议在 `dist/assets/index-*.css` 里搜类名转义确认生成。
+14. **留存闭环（第 7 轮，纯前端 + localStorage，不动后端）**：
+    - `stores/me.ts`：本地统计 `ai-studio-me:<username>`（`{generations, scenes[], inspires}`）+ 已解锁成就 `ai-studio-ach:<username>`；`ACHIEVEMENTS` 8 个（生成 1/10/25、场景 3/6、收藏 1/5、灵感 1）。埋点：`Workbench` 提交成功 `recordGeneration`（分镜每镜头各一次）、切场景统一走 `onSelectScene(id)` 调 `recordScene`、`onPaletteRandom` `recordInspire`；`PromptComposer.inspire()` `recordInspire`；`ExampleLibrary.toggleFav` 收藏后 `recordFav`。`recordXxx` 内部 `persist()` + `check()`（新解锁弹 toast）；`load()` 静默补解锁达标项，不弹 toast。
+    - `Achievements.vue`（`ui.achievementsOpen` / `openAchievements()/closeAchievements()`，`Teleport to body`、`z-[85]`）：头像 + 称号徽章 + 4 张统计卡 + 8 成就网格（已解锁发光、未解锁进度条）；入口在 `TopBar` 头像菜单与 `CommandPalette`「我的创作与成就」。
+    - `WelcomeBanner.vue`（中栏顶部、公告条下方）：`localStorage['ai-studio-welcome:<username>']` 按日期记「今天已看」，时段问候 + 建议 + 三个 CTA（手气不错 / 来点灵感 / 逛示例库），`dismiss()` 写当天日期。
+    - 空画布空态重做为「光晕图标 + 3 个 CTA 快捷卡 + 键位提示」，CTA 用 `.cta-card`（hover 抬升），自由创作第三卡是「来点灵感」、分镜模式是「切自由创作」。
+    - 新增样式类：`.topbar-beam`（顶栏底部流动光带，挂在 header 上）、`.welcome-card`（hover 点亮）、`.ach-unlocked`（发光）、`.cta-card`（抬升）；都在 `src/style.css`，`prefers-reduced-motion` 里一并关闭。
+    - **`window.prompt` 会卡死内置浏览器自动化**（第 7 轮实测）：点「新建项目」弹原生框后渲染进程挂起、`reload/getTab/evaluate` 全超时且无干净恢复入口。→ 验收前先 `evaluate` 覆盖 `window.prompt`，或直接 `fetch` 调 API 绕开；建议后续把「新建项目」的 `window.prompt` 换成页面内弹层。
 
 ---
 
