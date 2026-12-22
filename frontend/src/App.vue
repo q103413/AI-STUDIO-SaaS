@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { Sparkles } from 'lucide-vue-next'
 import Workbench from '@/views/Workbench.vue'
+import HomeView from '@/views/HomeView.vue'
 import AdminView from '@/views/AdminView.vue'
 import AuthView from '@/views/AuthView.vue'
 import ToastHost from '@/components/ToastHost.vue'
@@ -15,6 +16,7 @@ const bootError = ref('')
 
 // 非管理员即使手动改 view 也回落到工作台
 const showAdmin = computed(() => ui.view === 'admin' && auth.user?.role === 'admin')
+const showHome = computed(() => ui.view === 'home')
 
 onMounted(async () => {
   // 令牌失效（后端重启换了 secret / 过期）时统一回到登录页
@@ -44,6 +46,7 @@ onMounted(async () => {
 
   <AuthView v-else-if="!auth.authed" />
   <AdminView v-else-if="showAdmin" />
+  <HomeView v-else-if="showHome" />
   <Workbench v-else />
 
   <ToastHost />

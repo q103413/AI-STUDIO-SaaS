@@ -128,7 +128,7 @@
 4. **诚实交互**：点"取消生成"时立刻在 UI 置灰/隐藏，不卡等上游接口超时；文案提示"若模型已开始渲染，可能仍会产生少量费用"。
 5. **任务类型**：`task_type` 目前为 `image | video | doc`。新增 `doc` 分支时，前后端、`JobCard` 预览、`AssetPanel` 卡片、画布过滤器都要同时覆盖；文档任务不拼图像风格的「负向提示词」，`api/jobs.go` 里已单独短路。
 6. **视觉特效**：极光漂移（`.aurora::before`）、卡片渐变描边（`.card-surface::after`）、主按钮流光（`.btn-primary::after`）、生成中扫描线（`.scanline`）、文档纸面（`.card-doc / .doc-surface`）都在 `src/style.css`；关键帧在 `tailwind.config.js`。注意：**滚动容器内的卡片不要用 `backdrop-filter`**，实测会让后续兄弟节点不绘制。
-7. **账号相关界面**：未登录时 `/` 直接渲染 `AuthView`（左品牌区 + 右登录/注册表单，`lg` 以下只留表单），登录后才是三栏工作台；顶栏右侧是「积分胶囊 + 头像菜单」，菜单用 `Teleport to body` + `fixed` 定位——**顶栏有 `backdrop-blur`，溢出顶栏的绝对定位子节点会被裁掉**，桶装下拉一律 Teleport；积分弹窗入口统一走 `ui.openPoints()`，`402 insufficient_points` 也会自动打开它。
+7. **账号相关界面**：未登录时 `/` 直接渲染 `AuthView`（左品牌区 + 右登录/注册表单，`lg` 以下只留表单），登录后 `App.vue` 用 `ui.view` 四视图切换（`home | workbench | admin`，第 8 轮起默认进 `home`），先落到 `HomeView`（创作首页）再「进入工作台」；顶栏右侧是「积分胶囊 + 头像菜单」，菜单用 `Teleport to body` + `fixed` 定位——**顶栏有 `backdrop-blur`，溢出顶栏的绝对定位子节点会被裁掉**，桶装下拉一律 Teleport；积分弹窗入口统一走 `ui.openPoints()`，`402 insufficient_points` 也会自动打开它。
 8. **管理后台界面**：`ui.view`（`workbench | admin`）切换顶层视图，`App.vue` 里 `admin` 且 `role=admin` 才渲染 `AdminView`（左侧导航 + 顶栏 + 内容区，子页在 `src/components/admin/`）。**后台 shell 的 header / aside 故意不用 `backdrop-blur`**：实测 `backdrop-filter` 会让同屏内容区的大块卡片整片不绘制（截图与真实浏览器都可能复现），要半透明底色就上实色 `bg-ink-900`。行内保存的表格用「drafts 草稿对象 + watch 初始化」，不要在模板里 `v-model` 调用函数创建对象（渲染期改响应式会抖动）。
 9. **顶部场景主视觉**：`ScenarioHero` 放在中栏最上方（仅「自由创作」模式），主图是 `public/heroes/<sceneId>.jpg`（8 张 1600×900，构建时拷进 `dist/heroes/`），文案在 `src/data/heroes.ts`。**场景状态只有一份**：`Workbench.vue` 的 `activeSceneId`，大图、底部胶片条、场景库三处共用；场景库 `@mouseenter` 发 `preview` 做悬停预览，`@mouseleave` 清空回落到已选场景；大图「套用」等价于点该场景第一条模板（走同一个 `onApplyScenario`，模型 / 比例 / 风格 / 提示词一起切）。
    - **主图进场动画不要用透明度**：内置浏览器截图或后台标签页里 CSS 动画会被暂停在 `from` 帧，`opacity:0` 会让整块大图直接不可见（本轮实测），所以 `heroIn` 只做 `scale(1.05) → none`，任何情况下图片都在。
@@ -157,6 +157,11 @@
     - 空画布空态重做为「光晕图标 + 3 个 CTA 快捷卡 + 键位提示」，CTA 用 `.cta-card`（hover 抬升），自由创作第三卡是「来点灵感」、分镜模式是「切自由创作」。
     - 新增样式类：`.topbar-beam`（顶栏底部流动光带，挂在 header 上）、`.welcome-card`（hover 点亮）、`.ach-unlocked`（发光）、`.cta-card`（抬升）；都在 `src/style.css`，`prefers-reduced-motion` 里一并关闭。
     - **`window.prompt` 会卡死内置浏览器自动化**（第 7 轮实测）：点「新建项目」弹原生框后渲染进程挂起、`reload/getTab/evaluate` 全超时且无干净恢复入口。→ 验收前先 `evaluate` 覆盖 `window.prompt`，或直接 `fetch` 调 API 绕开；建议后续把「新建项目」的 `window.prompt` 换成页面内弹层。
+15. **创作首页（第 8 轮，纯前端，不引入 vue-router）**：
+    - `HomeView.vue` + `components/home/` 下 5 个子组件（`HomeHero` 电影级 Hero / `HomeStats` 真实统计 / `StudioEntries` 四入口 / `TemplateCarousel` 精选模板横滚 / `RecentWorks` 最近创作画廊）。首页数据只信 `api.jobs({limit:60})`（不传 project_id = 当前用户全部任务）与 `auth` 余额，**禁止伪造统计**。
+    - **场景状态只有一份**（第 8 轮提升到 `stores/workbench.ts` 的 `activeSceneId` + `setScene(id)`），首页胶片条与工作台 `ScenarioHero/ScenarioGallery` 共用；`Workbench.vue` 里 `activeSceneId` 用 `computed(() => store.activeSceneId)`，改场景一律 `store.setScene(x)`。
+    - **首页 → 工作台跳转用 `pendingEntry`**（`stores/workbench.ts`）：`{mode?, sceneId?, taskFilter?, applyTemplate?, exampleId?}`；`HomeView` 写进 store，`Workbench.bootstrap()` 后消费一次并清空（切 mode/scene/taskFilter，并按需套场景第一模板或指定示例）。跳转映射见 `docs/PROJECT_MEMORY.md` §9。
+    - **页面级根容器用 `w-full` 不要 `w-screen`**：`w-screen`（100vw 含滚动条）在页面有垂直滚动条时会横向溢出约 8px（第 8 轮实测），已把 `HomeView` 根容器改成 `w-full`。
 
 ---
 
@@ -164,8 +169,14 @@
 
 ```powershell
 # 一键启动（MySQL 3307 -> Redis 6379 -> 后端 8080 -> 前端 5173）
-powershell -ExecutionPolicy Bypass -File C:\aistudio\scripts\start-all.ps1
+# ⚠ start-all.ps1 在 PowerShell 5.1 下会因 Redis `--save ''` 空参数报错，改用下面手动三连（第 8 轮实测）
 powershell -ExecutionPolicy Bypass -File C:\aistudio\scripts\stop-all.ps1
+
+# 手动启动三连（PS5.1 可用）：Redis / 后端 / 前端
+$env:Path = 'C:\dev\nodejs;C:\dev\ffmpeg\bin;C:\dev\mysql\bin;' + $env:Path
+Start-Process -FilePath 'C:\aistudio\tools\redis\redis-8.12.2\redis-server.exe' -ArgumentList '--port','6379' -WorkingDirectory 'C:\aistudio\tools\redis\redis-8.12.2' -WindowStyle Hidden
+Start-Process -FilePath 'C:\aistudio\backend\bin\ai-studio-server.exe' -WorkingDirectory 'C:\aistudio\backend' -WindowStyle Hidden -RedirectStandardOutput 'C:\aistudio\logs\backend.out.log' -RedirectStandardError 'C:\aistudio\logs\backend.err.log'
+Start-Process -FilePath 'cmd.exe' -ArgumentList '/c','npm.cmd run dev' -WorkingDirectory 'C:\aistudio\frontend' -WindowStyle Hidden -RedirectStandardOutput 'C:\aistudio\logs\frontend.out.log' -RedirectStandardError 'C:\aistudio\logs\frontend.err.log'
 
 # 服务状态
 Get-Service MySQL-AIStudio

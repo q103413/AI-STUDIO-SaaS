@@ -4,6 +4,7 @@ import { api } from '@/api'
 import type { AIModel, Asset, Health, Job, Project, SubmitJobPayload, TaskType } from '@/types'
 import { applyJobEvent, ensureAsset } from '@/stores/sse'
 import { useAuthStore } from '@/stores/auth'
+import { SCENARIOS } from '@/data/scenarios'
 
 export const PROVIDER_LABEL: Record<string, string> = {
   ark: '火山方舟',
@@ -46,6 +47,23 @@ export const useWorkbenchStore = defineStore('workbench', () => {
   const selectedModelId = ref('')
   const taskFilter = ref<'all' | TaskType>('all')
   const loading = reactive({ models: false, jobs: false, assets: false, health: false })
+
+  /** 当前场景（首页大图 / 工作台大图与场景库共用，保证两边同步） */
+  const activeSceneId = ref(SCENARIOS[0].id)
+  /** 首页跳转工作台的意图：进入工作台 bootstrap 完成后执行一次 */
+  const pendingEntry = ref<{
+    mode?: 'free' | 'agent'
+    sceneId?: string
+    taskFilter?: 'all' | TaskType
+    /** 进入后自动套用该场景的第一个模板 */
+    applyTemplate?: boolean
+    /** 进入后套用指定示例库条目（精确到某条模板） */
+    exampleId?: string
+  } | null>(null)
+
+  function setScene(id: string) {
+    if (SCENARIOS.some((s) => s.id === id)) activeSceneId.value = id
+  }
 
   // 场景模板套用：preset 变化时 +1，Workbench 据此把内容灌进输入区
   const preset = ref<AppliedPreset | null>(null)
@@ -125,6 +143,7 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     presetSeq.value = 0
     mode.value = 'free'
     taskFilter.value = 'all'
+    activeSceneId.value = SCENARIOS[0].id
   }
 
   async function loadModels() {
@@ -248,6 +267,7 @@ export const useWorkbenchStore = defineStore('workbench', () => {
   return {
     models, projects, currentProjectId, currentProject, jobs, assets, health,
     mode, selectedModelId, selectedModel, taskFilter, loading, groupedModels, filteredJobs, counts,
+    activeSceneId, setScene, pendingEntry,
     preset, presetSeq, applyPreset, reset,
     providerStatus, applySSE, loadModels, loadHealth, loadProjects, ensureProject, createProject,
     switchProject, loadJobs, loadAssets, bootstrap, submit, cancel, retry, upload, removeAsset,

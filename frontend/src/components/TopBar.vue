@@ -7,6 +7,7 @@ import {
   Command,
   Database,
   Film,
+  Home,
   LayoutDashboard,
   LogOut,
   Plus,
@@ -160,17 +161,21 @@ async function logout() {
   <header class="relative z-20 flex items-center gap-3 px-4 md:px-5 h-16 border-b border-line/80 bg-ink-900/70 backdrop-blur-xl">
     <div class="topbar-beam" />
     <!-- 品牌 -->
-    <div class="flex items-center gap-2.5 shrink-0">
+    <button class="flex items-center gap-2.5 shrink-0 group" title="返回首页" @click="ui.goHome()">
       <div class="relative w-9 h-9 rounded-xl bg-brand-grad grid place-items-center shadow-[0_10px_30px_-12px_rgba(124,92,255,.9)] logo-orbit">
         <Sparkles class="w-[18px] h-[18px] text-white relative" />
       </div>
-      <div class="leading-tight hidden md:block">
+      <div class="leading-tight hidden md:block text-left">
         <p class="text-[15px] font-semibold tracking-tight">
           AI Studio <span class="text-grad font-normal">Workbench</span>
         </p>
-        <p class="text-[11px] text-faint">图像 / 视频 / 文档生成 · 场景模板 · 多模型切换</p>
+        <p class="text-[11px] text-faint group-hover:text-muted transition-colors">返回首页 · 图像 / 视频 / 文档生成</p>
       </div>
-    </div>
+    </button>
+
+    <button class="btn-icon shrink-0 hidden md:grid" title="返回首页" @click="ui.goHome()">
+      <Home class="w-4 h-4" />
+    </button>
 
     <div class="h-8 w-px bg-line/80 mx-1 hidden md:block" />
 

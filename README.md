@@ -12,6 +12,15 @@ Windows 原生的全栈「图像 / 视频生成工作台」：Go 后端 + Vue 3 
 powershell -ExecutionPolicy Bypass -File C:\aistudio\scripts\start-all.ps1
 ```
 
+> ⚠ `start-all.ps1` 在 **PowerShell 5.1** 下会因 Redis `--save ''` 空参数报错（`Cannot validate argument on parameter 'ArgumentList'`）。若遇到，用下面的手动三连替代：
+
+```powershell
+$env:Path = 'C:\dev\nodejs;C:\dev\ffmpeg\bin;C:\dev\mysql\bin;' + $env:Path
+Start-Process -FilePath 'C:\aistudio\tools\redis\redis-8.12.2\redis-server.exe' -ArgumentList '--port','6379' -WorkingDirectory 'C:\aistudio\tools\redis\redis-8.12.2' -WindowStyle Hidden
+Start-Process -FilePath 'C:\aistudio\backend\bin\ai-studio-server.exe' -WorkingDirectory 'C:\aistudio\backend' -WindowStyle Hidden -RedirectStandardOutput 'C:\aistudio\logs\backend.out.log' -RedirectStandardError 'C:\aistudio\logs\backend.err.log'
+Start-Process -FilePath 'cmd.exe' -ArgumentList '/c','npm.cmd run dev' -WorkingDirectory 'C:\aistudio\frontend' -WindowStyle Hidden -RedirectStandardOutput 'C:\aistudio\logs\frontend.out.log' -RedirectStandardError 'C:\aistudio\logs\frontend.err.log'
+```
+
 脚本会依次确认 MySQL 服务、Redis、后端(8080)、前端(5173)，就绪后打开 <http://127.0.0.1:5173>。
 
 | 脚本 | 作用 |
@@ -110,6 +119,18 @@ SIGNUP_BONUS_POINTS=300    # 新用户注册赠送积分
 ```
 
 脚本内含 `DROP TABLE IF EXISTS`，会覆盖同名表；导入后 `demo / demo123456`（admin，2285 积分）、`visual`（295）、`tester281`（300）都能直接登录。注意只恢复了数据库，`backend\storage` 里的图片/视频文件不在仓库内，资产卡片会有元数据但打不开原文件。（快照即当前运行库状态：demo 已扣掉第 6、7 轮验收时用本地模拟引擎生成 2 张图各 5 分的消耗，任务与资产仍在。）
+
+## 创作首页（登录后默认落地页）
+
+第 8 轮新增的首页 `frontend\src\views\HomeView.vue`（+ `components/home\` 下 5 个子组件），登录后先落到这里，再「进入工作台」：
+
+- **电影级 Hero**：英文主标题 `Create Without Limits.` + 副标题 `Your imagination, powered by AI.` + 中文辅助文案 + 「开始创作 / 探索模板」按钮 + AI Image / Video / Agent / Document 四标签 + 16:9 场景大图 + 8 场景横向胶片条（选中金紫描边发光，与工作台共用 `activeSceneId`）。
+- **四创作入口**：Image / Video / Document / Agent Studio 四个独立配色的入口卡，点击直达工作台并切到对应场景 / 模式 / 任务类型。
+- **精选模板**：横向滚动，分类（全部 / 图像 / 视频 / 文档）+ 收藏 + 一键套用（直达工作台套模板）。
+- **最近创作**：图片 / 视频 / 文档画廊 + 灯箱预览。
+- **真实统计**：作品总数 / 图片 / 视频 / 文档 / 积分余额 + 最近使用，全部来自 `api.jobs({limit:60})` 与真实余额，无伪造。
+
+首页 → 工作台的跳转意图写进 `stores/workbench.ts` 的 `pendingEntry`（切场景 / 模式 / 任务类型 / 套模板），`Workbench` 启动后消费一次即清空。
 
 ## 场景库与文档生成
 

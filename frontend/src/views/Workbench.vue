@@ -55,10 +55,10 @@ const composer = ref<InstanceType<typeof PromptComposer> | null>(null)
 const drawer = ref<'left' | 'right' | null>(null)
 const announceOpen = ref(true)
 /** 当前场景（顶部大图与场景库共用一个，保证两边同步） */
-const activeSceneId = ref(SCENARIOS[0].id)
+const activeSceneId = computed(() => store.activeSceneId)
 /** 鼠标划过场景库时先在大图上预览，移开就回到已选场景 */
 const previewSceneId = ref('')
-const heroSceneId = computed(() => previewSceneId.value || activeSceneId.value)
+const heroSceneId = computed(() => previewSceneId.value || store.activeSceneId)
 /** 示例库（标签筛选 + 图片网格） */
 const libraryOpen = ref(false)
 const libraryScene = ref('')
@@ -111,6 +111,24 @@ onMounted(async () => {
   try {
     await store.bootstrap()
     sse.connect(() => store.currentProjectId, (evt, payload) => store.applySSE(evt, payload))
+    // 消费首页跳转意图：进入工作台后切到目标模式 / 场景 / 过滤器
+    const pe = store.pendingEntry
+    if (pe) {
+      if (pe.mode) store.mode = pe.mode
+      if (pe.sceneId) store.setScene(pe.sceneId)
+      if (pe.taskFilter) store.taskFilter = pe.taskFilter
+      if (pe.applyTemplate && pe.sceneId) {
+        const s = SCENARIOS.find((x) => x.id === pe.sceneId)
+        const t = s?.templates[0]
+        if (s && t) await onApplyScenario({ scenario: s, template: t, kind: t.kind ?? s.kind })
+      }
+      if (pe.exampleId) {
+        const ex = EXAMPLES.find((x) => x.id === pe.exampleId)
+        const s = ex ? SCENARIOS.find((x) => x.id === ex.scenarioId) : undefined
+        if (ex && s) await onApplyScenario({ scenario: s, template: ex.template, kind: ex.kind })
+      }
+      store.pendingEntry = null
+    }
   } catch (e) {
     ui.err('初始化失败', (e as Error).message)
   }
@@ -339,7 +357,7 @@ function onAssetPreview(asset: Asset) {
 
 /* ---------- 命令面板（Ctrl+K） ---------- */
 function onSelectScene(id: string) {
-  activeSceneId.value = id
+  store.setScene(id)
   me.recordScene(id)
 }
 
@@ -423,7 +441,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey))
 
 /* ---------- 场景模板套用 ---------- */
 async function onApplyScenario(p: { scenario: Scenario; template: ScenarioTemplate; kind: TaskType }) {
-  activeSceneId.value = p.scenario.id
+  store.setScene(p.scenario.id)
   me.recordScene(p.scenario.id)
   store.applyPreset({
     title: `${p.scenario.name} · ${p.template.title}`,
@@ -455,7 +473,7 @@ function onHeroApply(id: string) {
 }
 
 function onHeroOpenTemplates(id: string) {
-  activeSceneId.value = id
+  store.setScene(id)
   openLibrary(id)
 }
 </script>

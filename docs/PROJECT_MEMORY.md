@@ -271,8 +271,9 @@ C:\aistudio
 
 **技术**：Vue 3 `<script setup>` + TS + Pinia + Vue Router（`/` 单页，`ui.view` 切视图）+ Tailwind（自定义 `ink/brand/aqua/ok/warn/bad` 色板、`brand-grad`、`brand-grad-x`、`fade-up/pop/breathe/drift/sheen/float/float-slow/spin-slow/gradient-x/pulse-soft/toast-bar/beam` 动画、`glow-aqua/glow-warn` 阴影）。
 
-**视图**
+**视图**（第 8 轮起 `App.vue` 用 `ui.view` 四视图切换：`AuthView / AdminView / HomeView / Workbench`，登录后默认 `home`；仍无 vue-router，靠 `ui.view` 驱动）
 - `AuthView.vue`：未登录时的左右分栏登录/注册（`lg` 以下只留表单），注册页签受 `ui.registerEnabled` 控制；第 6 轮起左侧是「品牌 logo 光环 + 渐变大标题 + 8 场景大图马赛克（漂浮动画）+ 8/25/11 数字统计 + 三条亮点」，表单卡顶有流动渐变线，输入框 `group-focus-within` 图标变色。
+- `HomeView.vue`（第 8 轮新增）：创作首页，登录后默认落地页。精简顶导航（logo + 积分胶囊 + 「进入工作台」+ 头像下拉[成就/充值/退出]）+ `HomeHero`（电影级 Hero）/ `HomeStats`（真实统计 + 最近使用）/ `StudioEntries`（四创作入口）/ `TemplateCarousel`（精选模板横滚）/ `RecentWorks`（最近创作画廊）+ 页脚；Teleport 挂 `PointsPanel`、`Achievements`。`onMounted` 调 `api.jobs({ limit: 60 })`（不传 project_id = 返回当前用户全部任务）算统计与最近作品。
 - `Workbench.vue`：三栏工作台（下方结构）。
 - `AdminView.vue`：管理后台外壳，左导航 5 项 + 内容区，`返回创作工作台`。
 
@@ -307,9 +308,9 @@ C:\aistudio
 
 **状态**
 - `stores/auth.ts`：登录态、令牌持久化、`/auth/me`。
-- `stores/workbench.ts`：models / projects / jobs / assets / 筛选 / `applyPreset`（按 `kind` + `provider_ready` 选模型）/ `applySSE`。
+- `stores/workbench.ts`：models / projects / jobs / assets / 筛选 / `applyPreset`（按 `kind` + `provider_ready` 选模型）/ `applySSE`；第 8 轮把 `activeSceneId` 提升到 store（`setScene(id)`）供首页与工作台共享，并新增 `pendingEntry`（首页跳转意图，`{ mode?: 'free'|'agent'; sceneId?: string; taskFilter?: TaskType|'all'; applyTemplate?: boolean; exampleId?: string }`，`Workbench.bootstrap()` 后消费一次并清空，支持套场景第一模板 / 指定示例）。
 - `stores/sse.ts`：`EventSource` 连接、断线重连、按 `currentProjectId` 重连。
-- `stores/ui.ts`：`view`（workbench/admin）、`paletteOpen` + `openPalette/closePalette/togglePalette`、`achievementsOpen` + `openAchievements/closeAchievements`、站点配置 `site/siteName/announcement/registerEnabled/signupBonus`、`openPoints()`、toast（`Toast` 类型已导出）。
+- `stores/ui.ts`：`view`（home/workbench/admin，默认 home）+ `goHome()`、`paletteOpen` + `openPalette/closePalette/togglePalette`、`achievementsOpen` + `openAchievements/closeAchievements`、站点配置 `site/siteName/announcement/registerEnabled/signupBonus`、`openPoints()`、toast（`Toast` 类型已导出）。
 - `stores/me.ts`（第 7 轮新增）：本地创作统计 + 成就。`localStorage['ai-studio-me:<username>']`（`{generations, scenes[], inspires}`）+ `localStorage['ai-studio-ach:<username>']`（已解锁成就 id 数组）；`ACHIEVEMENTS` 8 个（生成 1/10/25、场景 3/6、收藏 1/5、灵感 1）；`load()` 静默补解锁达标项、`recordGeneration/recordScene/recordInspire/recordFav` 埋点后 `check()` 弹「解锁成就」toast；收藏数实时读 `localStorage['ai-studio-fav-examples']`；`rank` computed 按解锁数给称号（新晋 / 入门 / 进阶 / 传奇创作者）。
 - `stores/admin.ts`：后台五个子页的数据与操作。
 - `types/index.ts`：`LightboxItem { id; url; type: 'image'|'video'; title?; prompt?; poster? }`。
@@ -327,6 +328,14 @@ C:\aistudio
 - 场景状态只有一份：`Workbench.vue` 的 `activeSceneId`，`ScenarioHero` / 胶片条 / `ScenarioGallery` 共用。
 - 点胶片条 → `activeSceneId` 变；点场景库卡片 → 同步变并打开该场景示例库；鼠标划过场景库 → `previewSceneId` 先预览，移开回落；点大图「套用」= 套用该场景第一条模板（同一个 `onApplyScenario`，模型/比例/风格/提示词一起切）；点「查看 N 个模板」→ `openLibrary(id)`。
 - 主图 `public/heroes/<sceneId>.jpg`（1600×900，8 张，约 1.3MB 合计），文案在 `src/data/heroes.ts`（`slogan / sub / steps`）。换图直接覆盖同名文件；加新场景要在 `scenarios.ts` + `heroes.ts` 各加一条（没配图会回落场景名）。
+
+**首页组件与跳转映射（第 8 轮）**
+- `components/home/HomeHero.vue`：电影级 Hero（英文主标题 `Create Without Limits.` + 副标题 `Your imagination, powered by AI.` + 中文辅助 + 「开始创作 / 探索模板」+ `AI Image/Video/Agent/Document` 四标签 + 16:9 场景大图 + 8 场景横向胶片条）；选中场景金紫细描边 + 柔和发光，`activeSceneId` 走 store。
+- `components/home/HomeStats.vue`：真实统计（作品总数 / 图 / 视频 / 文档 / 积分余额）+ 最近使用（3 条）；数据全部来自 `api.jobs({limit:60})`，无伪造。
+- `components/home/StudioEntries.vue`：四个视觉独立的创作入口（Image/Video/Document/Agent Studio），各自用不同 hero 图与配色。
+- `components/home/TemplateCarousel.vue`：精选模板横向滚动（`id="templates"` 锚点），分类（全部/图像/视频/文档）+ 收藏（`ai-studio-fav-examples`）+ 一键套用 + 查看更多。
+- `components/home/RecentWorks.vue`：最近创作画廊（图/视频/文档 + 灯箱预览 + 空态）。
+- 跳转映射（首页 → 工作台，写进 `pendingEntry`）：Image→`{sceneId:'ecom', taskFilter:'image', applyTemplate:true}`；Video→`{sceneId:'comic', taskFilter:'video'}`；Document→`{sceneId:'writing', taskFilter:'doc'}`；Agent→`{mode:'agent'}`；Hero「套用场景」→`{sceneId, applyTemplate:true}`；模板卡「一键套用」→`{sceneId:item.scenarioId, exampleId:item.id}`；「开始创作」→`pendingEntry=null`；「探索模板」→ 页面内 `scrollToTemplates()` 锚点滚动（不跨视图）。
 
 **视觉规范**：深色（`#05060A` 底）、`brand #7C5CFF → aqua #22D3EE` 渐变、圆角 12–16px、卡片渐变描边、按钮流光（`gradient-x` 流动）、极光 + 点阵漂移、主视觉扫光 + 光点、生成中扫描线、文档纸面质感、命令面板 / 灯箱光晕。详见 `AGENTS.md` 第 6 节。
 
@@ -373,7 +382,7 @@ C:\aistudio
 
 ---
 
-## 12. 迭代历史（7 轮，已全部完成并验收）
+## 12. 迭代历史（8 轮，已全部完成并验收）
 
 1. **第 1 轮 · 工作台本体**：Go 后端（11 个模型、适配器、Redis 队列、ffmpeg、SSE）+ Vue3 深色三栏工作台 + 图像/视频/文档三类任务 + 8 场景 24 模板 + Agent 分镜 + 积分扣费 + 资产库；Windows 本地装好 Go/Node/MySQL/Redis/ffmpeg，写了启动脚本与 README/AGENTS。
 2. **第 2 轮 · 注册登录 + 积分体系**：`ai_users`、bcrypt、HMAC 令牌、邀请赠送、积分流水、充值套餐、`PointsPanel`、`AuthView`。
@@ -393,6 +402,11 @@ C:\aistudio
    - 埋点：`Workbench` 提交成功 `recordGeneration`（含分镜每镜头）、切场景（hero/场景库/命令面板统一走 `onSelectScene`）`recordScene`、`onPaletteRandom` `recordInspire`；`PromptComposer.inspire()` `recordInspire`；`ExampleLibrary.toggleFav` 收藏后 `recordFav`。
    - 空态引导：画布空态重做为「光晕图标 + 标题 + 说明 + 3 个 CTA 快捷卡（手气不错 / 逛示例库 / 来点灵感[自由创作]或切自由创作[分镜]）+ 键位提示」。
    - 视觉：顶栏底部 `.topbar-beam` 流动光带、`.welcome-card` hover 点亮、`.ach-unlocked` 发光、`.cta-card` 悬浮抬升；命令面板加「我的创作与成就」命令。
+8. **第 8 轮 · 创作首页视觉升级（纯前端，后端零改动，不引入 vue-router）**：
+   - 状态层：`ui.view` 扩为四视图（默认 `home`）+ `goHome()`；`stores/workbench.ts` 把 `activeSceneId` 提升为共享状态（`setScene`）+ 新增 `pendingEntry` 跳转意图；`App.vue` 登录后默认首页；`TopBar` 品牌区与 Home 图标返回首页。
+   - 首页 `HomeView.vue` + 5 个子组件：电影级 `HomeHero`（英文主标题 `Create Without Limits.` + 16:9 大图 + 8 场景胶片条，选中金紫描边发光）、`HomeStats`（真实统计 + 最近使用，数据来自 `api.jobs({limit:60})`）、`StudioEntries`（四创作入口，各具独立配色）、`TemplateCarousel`（精选模板横滚 + 收藏 + 一键套用）、`RecentWorks`（最近创作画廊 + 灯箱 + 空态）。
+   - 交互：场景切换 / 四入口跳转 / Hero 套用 / 模板一键套用全部映射到 `pendingEntry`，`Workbench.bootstrap()` 后消费一次并清空，保持 `activeSceneId` 与现有业务逻辑一致；「探索模板」走页面内锚点滚动。
+   - 修复：`HomeView` 根容器 `w-screen`（100vw 含滚动条）在有垂直滚动条时造成 8px 横向溢出 → 改 `w-full`。
 
 ---
 
@@ -423,6 +437,8 @@ C:\aistudio
 23. **内置浏览器里 `el.scrollTop = 700` 不触发 `scroll` 事件**（渲染帧被暂停），要验证滚动相关 UI（回到顶部按钮）就在 `evaluate` 里手动 `dispatchEvent(new Event('scroll'))`；同理 `getBoundingClientRect` 要在去掉进场动画后再量（`pop` 的 `scale(.97)` 会让坐标偏 ~15px，点坐标容易点空到遮罩上）。
 24. **全局快捷键不要抢输入框**：`/` 聚焦提示词前要排除 `INPUT/TEXTAREA/SELECT/contentEditable`，且弹层（灯箱 / 示例库 / 命令面板）打开时不触发；监听器在 `onBeforeUnmount` 移除。
 25. **`window.prompt` 会卡死内置浏览器的自动化**：点「新建项目」这类走 `window.prompt` 的按钮，原生对话框弹出后渲染进程挂起，`evaluate`/`click`/`getState`/`reload` 全部 `DEADLINE_EXCEEDED`，且 `getTab` 快照失败、`sendCdpCommand('Page.handleJavaScriptDialog')` 报 `Not attached to an active page`，几乎没有干净的恢复入口（`Tab.close()` 绑定失效、`Target.getTargets` 返回空）。→ 验收前先用 `evaluate` 覆盖 `window.prompt = () => '名称'` 再点（覆盖后不弹原生框）；更稳妥是直接 `evaluate` 里 `fetch` 调 API 完成「新建项目」这类动作，绕开 prompt；若已卡死，只能新开 tab 继续、让用户手动点掉旧 tab 的对话框。本项目「新建项目」建议后续换成页面内弹层，别用 `prompt`。
+26. **`start-all.ps1` 在 PowerShell 5.1 下 Redis 启动会报错**：`Start-Process ... -ArgumentList '--port','6379','--save',''` 里的空字符串 `''` 触发 `Cannot validate argument on parameter 'ArgumentList'`，整脚本一键跑不起来。→ 手动分步启动：Redis 去掉 `--save ''`（`Start-Process redis-server.exe -ArgumentList '--port','6379' ...`）、后端 exe、前端 `cmd /c npm run dev`（命令见 §15 与 §12 第 8 轮）。
+27. **页面级根容器 `w-screen`（=100vw）在有垂直滚动条时会横向溢出约 8px**（Windows 上 100vw 含滚动条宽）：`documentElement.scrollWidth > clientWidth`。→ 页面级根容器用 `w-full` 而非 `w-screen`（`HomeView` 已改）；固定全屏的 `Workbench`/`AdminView` 因 `overflow-hidden` 不滚动可保留 `w-screen`。
 
 ---
 
@@ -440,6 +456,15 @@ C:\aistudio
 ## 15. 常用命令速查
 
 ```powershell
+# —— 手动启动三件套（start-all.ps1 在 PS5.1 下会因 Redis 空参数报错，别整脚本跑）——
+$env:Path = 'C:\dev\nodejs;C:\dev\ffmpeg\bin;C:\dev\mysql\bin;' + $env:Path
+# Redis（6379，去掉 --save ''）
+Start-Process -FilePath 'C:\aistudio\tools\redis\redis-8.12.2\redis-server.exe' -ArgumentList '--port','6379' -WorkingDirectory 'C:\aistudio\tools\redis\redis-8.12.2' -WindowStyle Hidden
+# 后端（8080）
+Start-Process -FilePath 'C:\aistudio\backend\bin\ai-studio-server.exe' -WorkingDirectory 'C:\aistudio\backend' -WindowStyle Hidden -RedirectStandardOutput 'C:\aistudio\logs\backend.out.log' -RedirectStandardError 'C:\aistudio\logs\backend.err.log'
+# 前端（5173）
+Start-Process -FilePath 'cmd.exe' -ArgumentList '/c','npm.cmd run dev' -WorkingDirectory 'C:\aistudio\frontend' -WindowStyle Hidden -RedirectStandardOutput 'C:\aistudio\logs\frontend.out.log' -RedirectStandardError 'C:\aistudio\logs\frontend.err.log'
+
 # 后端构建 + 重启
 $env:Path = 'C:\Program Files\Go\bin;' + $env:Path
 cd C:\aistudio\backend
