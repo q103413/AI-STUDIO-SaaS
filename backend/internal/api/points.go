@@ -135,6 +135,11 @@ func pointsPackagesHandler(d Deps) gin.HandlerFunc {
 // POST /api/points/recharge  {package_id}
 func rechargeHandler(d Deps) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// 生产环境未接入真实支付，禁止模拟充值产生真实积分。
+		if d.Cfg.Production() {
+			fail(c, http.StatusForbidden, "生产环境未接入支付，充值功能暂不可用")
+			return
+		}
 		var req struct {
 			PackageID string `json:"package_id"`
 		}

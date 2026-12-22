@@ -1,0 +1,36 @@
+# Docker 构建上下文排除清单
+.git
+.gitignore
+.trae
+.idea
+.vscode
+*.md
+LICENSE
+
+# 依赖与构建产物（重新构建，不打包）
+**/node_modules
+frontend/dist
+frontend/.vite
+backend/bin
+backend/storage
+backend_legacy
+frontend_legacy
+
+# 敏感配置（绝不打包进镜像）
+.env
+.env.*
+!.env.example
+
+# 数据库快照（含 DROP TABLE 与演示数据，禁止进入生产镜像）
+deploy/seed-data.sql
+
+# 日志、临时文件、打包产物
+logs
+*.log
+*.zip
+.tmp
+.DS_Store
+Thumbs.db
+
+# 本地工具
+tools

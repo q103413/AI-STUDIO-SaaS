@@ -234,6 +234,10 @@ func uploadAssetHandler(d Deps) gin.HandlerFunc {
 		if ext == "" {
 			ext = ".png"
 		}
+		if !allowedUploadExt(ext) {
+			fail(c, http.StatusBadRequest, "不支持的文件类型："+ext)
+			return
+		}
 		_, url, err := d.Media.SaveData("ref", data, ext)
 		if err != nil {
 			fail(c, http.StatusInternalServerError, err.Error())
@@ -302,6 +306,19 @@ func planHandler(d Deps) gin.HandlerFunc {
 		}
 		c.JSON(http.StatusOK, plan)
 	}
+}
+
+// allowedUploadExt 上传文件扩展名白名单，防止写入任意类型文件。
+func allowedUploadExt(ext string) bool {
+	switch ext {
+	case ".jpg", ".jpeg", ".png", ".webp", ".gif",
+		".mp4", ".webm", ".mov",
+		".md", ".txt", ".json", ".csv",
+		".splat", ".ply", ".glb", ".gltf",
+		".mp3", ".wav", ".ogg":
+		return true
+	}
+	return false
 }
 
 var _ = models.StatusQueued

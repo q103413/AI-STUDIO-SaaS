@@ -2,12 +2,17 @@
 node_modules/
 frontend/.vite/
 
+# ---- 构建产物与运行时二进制（禁止入库）----
+frontend/dist/
+backend/bin/
+backend/storage/
+storage/
+
 # ---- 本地运行时二进制 / 离线安装包（体积过大，自行下载，见 tools/README.md）----
 tools/*
 !tools/*.ps1
 !tools/*.md
 *.zip
-storage/
 
 # ---- 日志与临时文件 ----
 logs/
@@ -22,3 +27,5 @@ desktop.ini
 .env
 .env.local
 .env.*.local
+.env.production
+.env.*.production

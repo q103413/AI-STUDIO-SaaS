@@ -37,14 +37,21 @@ func Build(d Deps) *gin.Engine {
 	}
 	r := gin.New()
 	r.Use(gin.Logger(), gin.Recovery())
-	r.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{"*"},
-		AllowMethods:     []string{"GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "X-User-Id", "Accept"},
-		ExposeHeaders:    []string{"Content-Length"},
-		AllowCredentials: false,
-		MaxAge:           12 * time.Hour,
-	}))
+	// CORS：开发模式放开；生产模式仅允许配置的来源（同源部署且未配置来源时直接关闭 CORS）。
+	if !d.Cfg.Production() || d.Cfg.CORSOrigin != "" {
+		origins := []string{"*"}
+		if d.Cfg.Production() {
+			origins = []string{d.Cfg.CORSOrigin}
+		}
+		r.Use(cors.New(cors.Config{
+			AllowOrigins:     origins,
+			AllowMethods:     []string{"GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"},
+			AllowHeaders:     []string{"Origin", "Content-Type", "Authorization", "X-User-Id", "Accept"},
+			ExposeHeaders:    []string{"Content-Length"},
+			AllowCredentials: false,
+			MaxAge:           12 * time.Hour,
+		}))
+	}
 	r.MaxMultipartMemory = 32 << 20
 
 	// 本地对象存储静态托管（生产建议换成 OSS/S3/CDN，但对外 URL 契约不变）

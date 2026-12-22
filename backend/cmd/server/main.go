@@ -30,6 +30,10 @@ func main() {
 	cfg := config.Load()
 	log.Printf("AI Studio 后端启动：env=%s port=%d storage=%s", cfg.Env, cfg.Port, cfg.StorageDir)
 
+	if cfg.Production() && cfg.AuthSecret == "ai-studio-local-dev-secret-change-me" {
+		log.Fatal("生产环境必须配置随机 AUTH_SECRET，禁止使用默认开发值")
+	}
+
 	if cfg.MySQLAdminDSN != "" {
 		dbName := getenv("MYSQL_DB", "ai_studio")
 		dbUser := getenv("MYSQL_USER", "ai_studio")
@@ -52,7 +56,14 @@ func main() {
 	}
 	st := store.New(conn)
 	seed.Ensure(context.Background(), st)
-	seed.EnsureDemoUser(context.Background(), st, cfg.SignupBonus)
+	if cfg.Production() {
+		// 生产环境禁用 demo 演示账号，改用环境变量注入的首个管理员。
+		if err := seed.EnsureAdminUser(context.Background(), st, cfg.AdminUsername, cfg.AdminPassword, cfg.SignupBonus); err != nil {
+			log.Fatalf("生产管理员初始化失败: %v", err)
+		}
+	} else {
+		seed.EnsureDemoUser(context.Background(), st, cfg.SignupBonus)
+	}
 
 	rdb := redis.NewClient(&redis.Options{Addr: cfg.RedisAddr, Password: cfg.RedisPassword, DB: cfg.RedisDB})
 	pingCtx, cancelPing := context.WithTimeout(context.Background(), 3*time.Second)

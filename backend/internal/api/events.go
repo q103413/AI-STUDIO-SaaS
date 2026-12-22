@@ -13,7 +13,20 @@ import (
 // eventsHandler 提供 SSE 实时推送，前端不轮询全量列表。
 func eventsHandler(d Deps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		client := &sse.Client{ProjectID: c.Query("project_id"), Ch: make(chan sse.Event, 32)}
+		pid := c.Query("project_id")
+		// 订阅指定项目时校验归属，防止越权订阅他人项目事件。
+		if pid != "" {
+			owner, err := d.Store.ProjectOwnerID(c.Request.Context(), pid)
+			if err != nil {
+				fail(c, http.StatusNotFound, "项目不存在")
+				return
+			}
+			if owner != currentUserID(c) {
+				fail(c, http.StatusForbidden, "无权订阅该项目")
+				return
+			}
+		}
+		client := &sse.Client{ProjectID: pid, Ch: make(chan sse.Event, 32)}
 		d.Hub.Add(client)
 		defer d.Hub.Remove(client)
 

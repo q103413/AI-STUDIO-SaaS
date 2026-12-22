@@ -3,6 +3,7 @@ package seed
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 
 	"aistudio/backend/internal/auth"
@@ -245,4 +246,37 @@ func EnsureDemoUser(ctx context.Context, st *store.Store, bonus int64) {
 	role := "admin"
 	_ = st.UpdateUserProfile(ctx, DemoUserID, nil, nil, &role, nil)
 	log.Printf("[seed] 已创建演示账号 %s / %s（管理员，初始 %d 积分）", DemoUsername, DemoPassword, bonus)
+}
+
+// EnsureAdminUser 生产环境专用：用环境变量 ADMIN_USERNAME / ADMIN_PASSWORD 幂等创建管理员。
+// 生产环境严禁创建 demo 演示账号；管理员密码由部署脚本注入随机值，不在代码或仓库中出现。
+func EnsureAdminUser(ctx context.Context, st *store.Store, username, password string, bonus int64) error {
+	if username == "" || password == "" {
+		return errors.New("生产环境必须配置 ADMIN_USERNAME 与 ADMIN_PASSWORD")
+	}
+	if len(password) < 8 {
+		return errors.New("生产环境 ADMIN_PASSWORD 至少 8 位")
+	}
+	if u, _, err := st.GetUserByUsername(ctx, username); err == nil {
+		if u.Role != "admin" {
+			role := "admin"
+			_ = st.UpdateUserProfile(ctx, u.ID, nil, nil, &role, nil)
+		}
+		return nil
+	}
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		return err
+	}
+	if _, err := st.CreateUser(ctx, username, "", username, hash, bonus); err != nil {
+		return err
+	}
+	u, _, err := st.GetUserByUsername(ctx, username)
+	if err != nil {
+		return err
+	}
+	role := "admin"
+	_ = st.UpdateUserProfile(ctx, u.ID, nil, nil, &role, nil)
+	log.Printf("[seed] 已创建生产管理员账号 %s", username)
+	return nil
 }

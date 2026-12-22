@@ -46,6 +46,16 @@ type Config struct {
 	AuthSecret    string
 	TokenTTLHours int
 	SignupBonus   int64
+
+	// 生产环境安全
+	CORSOrigin    string // 生产模式 CORS 允许来源，空则回退为同源策略
+	AdminUsername string // 生产模式首个管理员账号（替代 demo）
+	AdminPassword string // 生产模式首个管理员密码（由部署脚本注入随机值）
+}
+
+// Production 是否为生产模式。
+func (c *Config) Production() bool {
+	return c.Env == "production" || c.Env == "prod"
 }
 
 func env(k, def string) string {
@@ -115,6 +125,10 @@ func Load() *Config {
 		AuthSecret:    env("AUTH_SECRET", "ai-studio-local-dev-secret-change-me"),
 		TokenTTLHours: envInt("AUTH_TOKEN_TTL_HOURS", 168),
 		SignupBonus:   int64(envInt("SIGNUP_BONUS_POINTS", 300)),
+
+		CORSOrigin:    strings.TrimRight(env("CORS_ORIGIN", ""), "/"),
+		AdminUsername: env("ADMIN_USERNAME", ""),
+		AdminPassword: env("ADMIN_PASSWORD", ""),
 	}
 	if abs, err := filepath.Abs(c.StorageDir); err == nil {
 		c.StorageDir = abs
