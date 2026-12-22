@@ -394,13 +394,13 @@ C:\aistudio
 
 | 用户名 | 密码 | 角色 | 积分 | 备注 |
 | --- | --- | --- | --- | --- |
-| `demo` | `demo123456` | admin | 2237 | 演示主账号，ID 固定 `local-user`，承接最早的项目与任务（第 6 轮 2295→2290、第 7 轮 2290→2285、第 9 轮验收图像 -5 + 视频 -15：2285→2265、第 10 轮验收 Agent 工作流两次真实运行 -5 -23：2265→2237） |
+| `demo` | `demo123456` | admin | 2212 | 演示主账号，ID 固定 `local-user`，承接最早的项目与任务（第 6 轮 2295→2290、第 7 轮 2290→2285、第 9 轮验收图像 -5 + 视频 -15：2285→2265、第 10 轮验收 Agent 工作流两次真实运行 -5 -23：2265→2237、第 11 轮验收 4 次真实生成 -5-5-15-15 且失败/取消幂等退回：2237→2212） |
 | `visual` | （第 2 轮建的验收号） | user | 295 | 界面验收留存的资产 |
 | `tester281` | — | user | 300 | 第 3 轮后台测试号（调过积分后已还原） |
 
 ---
 
-## 12. 迭代历史（10 轮，已全部完成并验收）
+## 12. 迭代历史（11 轮，已全部完成并验收）
 
 1. **第 1 轮 · 工作台本体**：Go 后端（11 个模型、适配器、Redis 队列、ffmpeg、SSE）+ Vue3 深色三栏工作台 + 图像/视频/文档三类任务 + 8 场景 24 模板 + Agent 分镜 + 积分扣费 + 资产库；Windows 本地装好 Go/Node/MySQL/Redis/ffmpeg，写了启动脚本与 README/AGENTS。
 2. **第 2 轮 · 注册登录 + 积分体系**：`ai_users`、bcrypt、HMAC 令牌、邀请赠送、积分流水、充值套餐、`PointsPanel`、`AuthView`。
@@ -441,6 +441,12 @@ C:\aistudio
    - 后端边界诚实处理：无 workflow 接口、无 `DELETE /api/jobs/:id`（仅 cancel/retry）、assets 仅单值 tag 无 patch/批量 → 「删除」改为删除关联资产、改分类提示不支持。
    - 本轮修复的关键 bug：Agent 规划正则未识别视频/文案（「宣传素材」只出图像）；`autoLayout` 内部重复 `pushUndo` 导致撤销无效（改 `autoLayout(recordUndo=false)` 供规划内部调用）；`makeNode` 内部重新 `uid()` 导致 edge source/target 与 node id 不匹配、连线根本不渲染（`makeNode` 增加显式 `id` 参数）；AssetManager 中文标签与后端英文 tag 错位（`ref`→参考、`output`→输出映射）。
    - 验收：Agent 规划 3 生成节点、撤销/重做回退到空态、保存 7 节点、运行 3 节点真实提交（3 个真实 job id + 真实 URL + 积分 -23：2265→2237）、节点状态流转（待执行→运行中→成功）、属性面板三态能力标注、执行结果回填视频播放器、Gallery 画廊/筛选/详情/资产 tab、桌面端 xl 三栏布局（右栏 280px）全部实测通过；`npm run typecheck` + `npm run build` 通过（dist 647.36 kB）。
+11. **第 11 轮 · 最终 UI/UX 质量验收与视觉打磨（本轮，纯前端性能修复，后端零改动，任务状态机不动）**：
+    - 范围：16 个页面/区域逐个验收（登录/注册/首页/图片·视频·文档生成/Agent 工作流/作品画廊/我的项目/资产管理/生成历史/模板中心/模型中心/积分中心/个人设置/管理后台），覆盖视觉（字体/间距/圆角/阴影/色彩/图片比例/卡片高度/响应式）、交互（导航/弹窗/下拉/Tab/搜索筛选排序/上传下载收藏删除/取消重试/表单验证）、异常状态（Loading/Skeleton/Empty/Error/Success/Disabled + Queued/Processing/Failed/Cancelled/Retrying/Blocked）、性能、响应式六档视口（1920/1440/1366/1024/768×1024/390×844）。
+    - 实测结论：16 页全部渲染正常、六档视口全部无横向溢出（`scrollWidth > clientWidth` 全 false）、15 张画廊图 + 17 张工作台图零 broken、核心链路真实跑通（图像 mock 扣 5、视频 mock 扣 15、Seedream 未配 Key 失败并退回、视频取消退回、重试新建 job 再失败）、积分 2237→2212 幂等正确。
+    - 本轮修复 2 项性能问题：① `AssetManager.vue` 网格缩略视频无 `preload` 会立即拉全量视频源 → 加 `preload="metadata"` + `:poster="a.thumb_url"`；② `App.vue` 6 个视图同步 import、Vue Flow（~254 kB）打进首屏 → `AdminView`/`AgentStudio`/`Gallery` 改 `defineAsyncComponent` 按需加载，首屏主包 647 kB → 313 kB，Agent Studio 独立 chunk 254 kB、AdminView 59 kB、Gallery 24 kB。
+    - 交付物：`docs/QA_REPORT_R11.md`（页面验收报告 / 视觉问题清单 / 修复记录 / 功能测试报告 / TS 检查 / 生产构建 / 未完成事项 7 份合一）；`npm run typecheck` + `npm run build` 通过（dist 主包 313.34 kB + 3 异步 chunk，共 1679 modules）。
+    - 未完成事项：① 历史遗留乱码任务标题 `??????????:????????,???????`（后端无 `DELETE /api/jobs/:id` 单删，需 admin 清空或手动 SQL 清理）；② Playwright 自动化未引入（第 10/11 轮用内置浏览器 + omni_device_use 手工验收，如需可后续评估）；③ admin 数据概览顶栏显示的是当前用户积分而非全站统计（minor UX，可后续调整）。
 
 ---
 
@@ -478,6 +484,7 @@ C:\aistudio
 30. **Vue Flow controlled 模式不能用 `v-model:nodes` + 手动 `applyNodeChanges` 双管**：`@nodes-change` 里手动 apply 会与 v-model 双重应用 changes，节点位置跳变。→ 用 `:nodes="..."` + `:apply-default="false"` + `@nodes-change="applyNodeChanges"` 的受控模式（`apply-default=false` 阻止 Vue Flow 自动 apply）。
 31. **生成节点后连线不渲染，多半是 edge 的 source/target 与 node 的 id 对不上**：`makeNode(type,...)` 内部若再 `uid(type)` 生成新 id，而边用预先生成的 `startId` 作 source，两者随机值不同 → Vue Flow 解析不到 source 节点，`.vue-flow__edges` 直接为空（DOM 里只有 `.vue-flow__edge-labels`）。→ 边用的 id 必须和节点的 id 是同一个；`makeNode` 增加可选 `id` 参数显式传入。
 32. **自动布局若内部也 `pushUndo`，会让「撤销」退不到位**：规划流程 = 先 `pushUndo`（空态）→ 生成节点 → `autoLayout()`，若 `autoLayout` 再 `pushUndo`（7 节点未布局态），undo 先回退的是「布局」而非「规划」，表现像「点了撤销没反应」。→ `autoLayout(recordUndo = true)` 加开关，规划内部传 `false`。
+33. **网格里的缩略视频无 `preload="metadata"` 会立即拉全部视频源**：`AssetManager` 素材网格每个 `<video :src>` 若不带 `preload`，浏览器会立即下载所有视频全量（几十 MB 白烧首屏带宽）；`JobCard` 成功态已经写了 `preload="metadata"` + `poster` 所以没事。→ 网格缩略视频统一 `preload="metadata"` + `:poster="thumb_url"`，点击预览时再全量加载；图片侧统一 `loading="lazy"` 兜底。
 
 ---
 

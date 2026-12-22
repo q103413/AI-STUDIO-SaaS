@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 import { Sparkles } from 'lucide-vue-next'
 import Workbench from '@/views/Workbench.vue'
 import HomeView from '@/views/HomeView.vue'
-import AdminView from '@/views/AdminView.vue'
 import AuthView from '@/views/AuthView.vue'
-import AgentStudio from '@/views/AgentStudio.vue'
-import Gallery from '@/views/Gallery.vue'
 import ToastHost from '@/components/ToastHost.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { setUnauthorizedHandler } from '@/api'
+
+// 重量级视图按需加载：Agent Studio（Vue Flow）、画廊（瀑布流）、管理后台
+// 仅在首次进入对应视图时拉取 chunk，减小首屏 bundle。
+const AdminView = defineAsyncComponent(() => import('@/views/AdminView.vue'))
+const AgentStudio = defineAsyncComponent(() => import('@/views/AgentStudio.vue'))
+const Gallery = defineAsyncComponent(() => import('@/views/Gallery.vue'))
 
 const auth = useAuthStore()
 const ui = useUiStore()

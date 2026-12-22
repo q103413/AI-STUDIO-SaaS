@@ -189,7 +189,7 @@ function setTag(id: string, tag: string) {
           </div>
           <!-- 视频 -->
           <div v-else-if="isVideo(a)" class="relative w-full aspect-square bg-ink-800 grid place-items-center">
-            <video :src="a.url" class="absolute inset-0 w-full h-full object-cover" muted />
+            <video :src="a.url" :poster="a.thumb_url" class="absolute inset-0 w-full h-full object-cover" muted playsinline preload="metadata" />
             <Film class="relative w-7 h-7 text-white/80" />
           </div>
           <img v-else :src="a.thumb_url || a.url" class="w-full aspect-square object-cover" loading="lazy" alt="" />
