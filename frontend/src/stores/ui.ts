@@ -18,8 +18,8 @@ export const useUiStore = defineStore('ui', () => {
   const paletteOpen = ref(false)
   // 成就墙（我的创作）：顶栏头像菜单、命令面板共用
   const achievementsOpen = ref(false)
-  // 顶层视图：首页 / 工作台 / 管理后台
-  const view = ref<'home' | 'workbench' | 'admin'>('home')
+  // 顶层视图：首页 / 工作台 / 管理后台 / Agent Studio / 作品画廊
+  const view = ref<'home' | 'workbench' | 'admin' | 'agent' | 'gallery'>('home')
   // 站点公开配置（后台可改）：公告、是否开放注册、注册赠送积分
   const site = ref<PublicSettings | null>(null)
   const siteName = computed(() => site.value?.site_name || 'AI Studio Workbench')
@@ -79,6 +79,14 @@ export const useUiStore = defineStore('ui', () => {
       loadSite()
     },
     goAdmin: () => (view.value = 'admin'),
+    goAgent: () => {
+      view.value = 'agent'
+      loadSite()
+    },
+    goGallery: () => {
+      view.value = 'gallery'
+      loadSite()
+    },
     ok: (t: string, m?: string) => push('ok', t, m),
     err: (t: string, m?: string) => push('err', t, m),
     info: (t: string, m?: string) => push('info', t, m),

@@ -1,7 +1,7 @@
 # AI Studio Workbench · 项目全量记忆（交接 / 还原手册）
 
 > 这份文档的唯一目的：**换一台机器、换一个人、过半年回来，只看这一个文件就能把这个项目完整跑起来并继续迭代。**
-> 最后更新：2026-12-21（第 1～4 轮迭代全部完成时）。命令、端口、账号、坑点都以本文为准；与代码冲突时以代码为准，并回来更新本文。
+> 最后更新：2026-12-22（第 1～10 轮迭代全部完成）。命令、端口、账号、坑点都以本文为准；与代码冲突时以代码为准，并回来更新本文。
 
 ---
 
@@ -70,10 +70,11 @@ C:\aistudio
 │  ├─ bin\ai-studio-server.exe   后端可执行文件（**已入库**，14.6MB，可直接跑；改代码后自行重新 build 覆盖）
 │  └─ storage\               产物与上传（**已入库**，12 个文件 8.4MB）：images / videos / docs / refs / thumbs
 ├─ frontend\                 Vue3 前端
-│  ├─ src\views\             AuthView / Workbench / AdminView
-│  ├─ src\components\        业务组件（见 §9）+ admin\ 五个子页
-│  ├─ src\stores\            auth / workbench / sse / ui / admin
-│  ├─ src\data\              scenarios.ts（8 场景 25 模板）、heroes.ts（大图文案）
+│  ├─ src\views\             AuthView / Workbench / AdminView / HomeView / AgentStudio / Gallery
+│  ├─ src\components\        业务组件（见 §9）+ admin\ 五个子页 + agent\（WorkflowNode/InspectorPanel/RunPanel）+ gallery\（GalleryCard/GalleryDetail/AssetManager）
+│  ├─ src\stores\            auth / workbench / sse / ui / admin / workflow / me
+│  ├─ src\data\              scenarios.ts（8 场景 25 模板）、heroes.ts（大图文案）、workflowDefs.ts（节点主题/面板）
+│  ├─ src\types\             index.ts、workflow.ts（工作流数据模型）
 │  ├─ public\heroes\         8 张场景主视觉 1600×900 jpg（入库）
 │  ├─ public\thumbs\         17 张示例库预览图 640×480 jpg（入库）
 │  └─ dist\                  构建产物（**已入库**，2.3MB，nginx 可直接指到这里）
@@ -271,17 +272,31 @@ C:\aistudio
 
 **技术**：Vue 3 `<script setup>` + TS + Pinia + Vue Router（`/` 单页，`ui.view` 切视图）+ Tailwind（自定义 `ink/brand/aqua/ok/warn/bad` 色板、`brand-grad`、`brand-grad-x`、`fade-up/pop/breathe/drift/sheen/float/float-slow/spin-slow/gradient-x/pulse-soft/toast-bar/beam` 动画、`glow-aqua/glow-warn` 阴影）。
 
-**视图**（第 8 轮起 `App.vue` 用 `ui.view` 四视图切换：`AuthView / AdminView / HomeView / Workbench`，登录后默认 `home`；仍无 vue-router，靠 `ui.view` 驱动）
+**视图**（第 10 轮起 `App.vue` 用 `ui.view` 六视图切换：`AuthView / AdminView / HomeView / Workbench / AgentStudio / Gallery`，登录后默认 `home`；仍无 vue-router，靠 `ui.view` 驱动）
 - `AuthView.vue`：未登录时的左右分栏登录/注册（`lg` 以下只留表单），注册页签受 `ui.registerEnabled` 控制；第 6 轮起左侧是「品牌 logo 光环 + 渐变大标题 + 8 场景大图马赛克（漂浮动画）+ 8/25/11 数字统计 + 三条亮点」，表单卡顶有流动渐变线，输入框 `group-focus-within` 图标变色。
-- `HomeView.vue`（第 8 轮新增）：创作首页，登录后默认落地页。精简顶导航（logo + 积分胶囊 + 「进入工作台」+ 头像下拉[成就/充值/退出]）+ `HomeHero`（电影级 Hero）/ `HomeStats`（真实统计 + 最近使用）/ `StudioEntries`（四创作入口）/ `TemplateCarousel`（精选模板横滚）/ `RecentWorks`（最近创作画廊）+ 页脚；Teleport 挂 `PointsPanel`、`Achievements`。`onMounted` 调 `api.jobs({ limit: 60 })`（不传 project_id = 返回当前用户全部任务）算统计与最近作品。
+- `HomeView.vue`（第 8 轮新增）：创作首页，登录后默认落地页。精简顶导航（logo + 积分胶囊 + 「进入工作台」+ 头像下拉[成就/充值/退出]）+ `HomeHero`（电影级 Hero）/ `HomeStats`（真实统计 + 最近使用）/ `StudioEntries`（四创作入口）/ `TemplateCarousel`（精选模板横滚）/ `RecentWorks`（最近创作画廊）+ 页脚；Teleport 挂 `PointsPanel`、`Achievements`。`onMounted` 调 `api.jobs({ limit: 60 })`（不传 project_id = 返回当前用户全部任务）算统计与最近作品。`enterStudio('agent')` 已改跳 `ui.goAgent()`。
 - `Workbench.vue`：三栏工作台（下方结构）。
 - `AdminView.vue`：管理后台外壳，左导航 5 项 + 内容区，`返回创作工作台`。
+- `AgentStudio.vue`（第 10 轮新增）：可视化工作流编辑器，见「Agent Studio / Creative Gallery」小节。
+- `Gallery.vue`（第 10 轮新增）：作品画廊 + 素材资产管理中心，见「Agent Studio / Creative Gallery」小节。
 
 **工作台三栏**
 - 左：功能模式（自由创作 / Agent 分镜）→ `ModelPicker` → `DynamicParamForm`（完全由 capabilities 渲染）→ 参考图槽。
 - 中：**`ScenarioHero`（顶部场景大图）→ `ScenarioGallery`（场景库）→ `PromptComposer`（提示词 / 比例 / 风格 / 参考图 / 扣费预估）→ 画布工具条（类型筛选 + 关键词搜索 + 最新/最早排序 + 收藏筛选 + 生成中统计 + 条数 + 生成历史 + 全屏）→ `JobCard` 瀑布流**；Agent 模式下换成 `StoryboardPanel`。画布滚动超过 320px 右下角出现「回到顶部」按钮；画布卡片按 `created_at` 排序（默认最新优先）。
 - 右：`AssetPanel` 资产库（tab + 搜索框、可拖到参考图槽、可删除、点图看大图）。
 - 第 9 轮布局增强（纯前端）：左栏折叠（`md` 断点，桌面端 `PanelLeftClose` 收起，工具条出「展开模型」按钮）、右栏折叠（`xl` 断点）、全屏（`requestFullscreen`，失败 catch 提示）、生成历史抽屉（`historyOpen` 右滑出、倒序列表、状态点/类型/模型/提示词/时间，点成功项可预览）；收藏筛选（工具条星标按钮切「只看收藏」，任务收藏存 `localStorage['ai-studio-fav-jobs']`，与示例收藏 `ai-studio-fav-examples` 分开）。
+
+**Agent Studio / Creative Gallery（第 10 轮，纯前端 + localStorage，后端零改动，任务状态机不动）**
+
+- 依赖：`@vue-flow/core@1.48.1` + `background@1.3.2` / `controls@1.1.3` / `minimap@1.5.4`（经 npmmirror 安装，与 Vue 3.5.48 兼容）；Vue 由 `3.5.13` 升到 `3.5.48`。
+- `types/workflow.ts`：`WorkflowNodeType`（start/input/prompt/llm/agent/image_gen/video_gen/doc_gen/output 共 9 种）、`NodeRunStatus`（waiting/running/success/failed/cancelled）、`WorkflowNodeData`、`NODE_CAPABILITIES`（能力边界：image/video/doc 标 `executable` 走 `POST /api/jobs`；llm/agent 标「后端未接/仅编排占位」；start/input/prompt/output 为纯前端逻辑节点）、`WFNode`（自定义 interface + `[key:string]:unknown`，不继承 `GraphNode`，规避 TS2589）、`WFEdge`、`Workflow`、`RunLog`。
+- `stores/workflow.ts`（Pinia）：工作流 CRUD（`localStorage['ai-studio-workflows']`）、撤销/重做（快照栈 MAX_UNDO=50，`pushUndo` 在 add/remove/位置拖拽结束/connect 前）、BFS 分层自动布局、Agent 规划（`planWorkflow` 正则识别图片/视频/文档关键词 → 生成 Start→Input→Prompt→生成节点→Output 节点图，`autoLayout(false)` 避免重复入撤销栈）、执行（拓扑排序；start/input/prompt/output 标 success；llm/agent 标 failed+note 不假装成功；image/video/doc 真实调 `wb.submit` 提交 job + `waitJob` 轮询 `wb.jobs` 追真实状态，成功回填 `result_url` 到节点 output）。
+- `components/agent/`：`WorkflowNode.vue`（`NodeProps<WorkflowNodeData>` 定义 props，Handle 按 inputs/outputs 渲染，状态徽标 + llm/agent「占位」标签）、`InspectorPanel.vue`（节点名/模型/提示词/需求描述/能力标注三态[真实后端接口/前端逻辑节点/未接后端]/执行结果）、`RunPanel.vue`（执行日志流 + 运行状态 + 耗时 + 清空）。
+- `views/AgentStudio.vue`：Vue Flow **controlled 模式**（`:nodes="wf.nodes as any"` + `:apply-default="false"` + `@nodes-change` 手动 `applyNodeChanges`，避免 v-model 双重应用）+ Background/Controls/MiniMap/Panel 空态；左栏 240px（Agent 规划 + 我的工作流 + 节点面板 9 种，可折叠）、中央画布、右栏 280px（`xl` 断点才显示 InspectorPanel）、底部 RunPanel。
+- `views/Gallery.vue`：作品/素材两 tab + 筛选 + Masonry `columns-2/3/4/5` 画廊 + 详情抽屉；独立加载 `api.jobs({limit:200})`（不传 project_id=当前用户全部任务）+ `api.assets()`，SSE 更新 allJobs/allAssets；收藏复用 `localStorage['ai-studio-fav-jobs']`。
+- `components/gallery/`：`GalleryCard.vue`（图/视频/文档封面 + 时长 + hover 信息层 + 收藏 + 状态角标）、`GalleryDetail.vue`（高清预览/提示词/模型/参数/积分成本/时长/关联资产/下载/收藏/复制提示词/再次创作/重试/删除关联资产）、`AssetManager.vue`（上传 + 分类 tag 预设 `ref/reference 参考`、`output 输出`、角色/场景/风格/素材 + 筛选 chips + 搜索 + 批量选择 + 批量删除）。
+- 后端能力边界（诚实处理，不假装支持）：后端**无** workflow 接口、**无** `DELETE /api/jobs/:id`（仅 cancel/retry）、assets 仅单值 `tag` 且无 patch/批量。→ 作品详情「删除」改为「删除关联资产」（按 `asset.job_id` 匹配前端循环 `api.deleteAsset`，任务记录保留）；AssetManager 改分类 `setAssetTag` 弹提示「分类在上传时确定，后端不支持修改」。
+- 跳转：`stores/ui.ts` `view` 扩为六视图 + `goAgent()/goGallery()`；`TopBar` 加「Agent Studio」「画廊」导航按钮；`HomeView.enterStudio('agent')` 改 `ui.goAgent()`。
 
 **关键组件**
 
@@ -312,7 +327,8 @@ C:\aistudio
 - `stores/auth.ts`：登录态、令牌持久化、`/auth/me`。
 - `stores/workbench.ts`：models / projects / jobs / assets / 筛选 / `applyPreset`（按 `kind` + `provider_ready` 选模型）/ `applySSE`；第 8 轮把 `activeSceneId` 提升到 store（`setScene(id)`）供首页与工作台共享，并新增 `pendingEntry`（首页跳转意图，`{ mode?: 'free'|'agent'; sceneId?: string; taskFilter?: TaskType|'all'; applyTemplate?: boolean; exampleId?: string }`，`Workbench.bootstrap()` 后消费一次并清空，支持套场景第一模板 / 指定示例）。
 - `stores/sse.ts`：`EventSource` 连接、断线重连、按 `currentProjectId` 重连。
-- `stores/ui.ts`：`view`（home/workbench/admin，默认 home）+ `goHome()`、`paletteOpen` + `openPalette/closePalette/togglePalette`、`achievementsOpen` + `openAchievements/closeAchievements`、站点配置 `site/siteName/announcement/registerEnabled/signupBonus`、`openPoints()`、toast（`Toast` 类型已导出）。
+- `stores/ui.ts`：`view`（home/workbench/admin/agent/gallery，默认 home）+ `goHome()/goAgent()/goGallery()`、`paletteOpen` + `openPalette/closePalette/togglePalette`、`achievementsOpen` + `openAchievements/closeAchievements`、站点配置 `site/siteName/announcement/registerEnabled/signupBonus`、`openPoints()`、toast（`Toast` 类型已导出）。
+- `stores/workflow.ts`（第 10 轮新增）：工作流 CRUD + 撤销/重做 + 自动布局 + Agent 规划 + 执行（见「Agent Studio / Creative Gallery」小节）。
 - `stores/me.ts`（第 7 轮新增）：本地创作统计 + 成就。`localStorage['ai-studio-me:<username>']`（`{generations, scenes[], inspires}`）+ `localStorage['ai-studio-ach:<username>']`（已解锁成就 id 数组）；`ACHIEVEMENTS` 8 个（生成 1/10/25、场景 3/6、收藏 1/5、灵感 1）；`load()` 静默补解锁达标项、`recordGeneration/recordScene/recordInspire/recordFav` 埋点后 `check()` 弹「解锁成就」toast；收藏数实时读 `localStorage['ai-studio-fav-examples']`；`rank` computed 按解锁数给称号（新晋 / 入门 / 进阶 / 传奇创作者）。
 - `stores/admin.ts`：后台五个子页的数据与操作。
 - `types/index.ts`：`LightboxItem { id; url; type: 'image'|'video'; title?; prompt?; poster? }`。
@@ -378,13 +394,13 @@ C:\aistudio
 
 | 用户名 | 密码 | 角色 | 积分 | 备注 |
 | --- | --- | --- | --- | --- |
-| `demo` | `demo123456` | admin | 2265 | 演示主账号，ID 固定 `local-user`，承接最早的项目与任务（第 6 轮 2295→2290、第 7 轮 2290→2285、第 9 轮验收图像 -5 + 视频 -15：2285→2265） |
+| `demo` | `demo123456` | admin | 2237 | 演示主账号，ID 固定 `local-user`，承接最早的项目与任务（第 6 轮 2295→2290、第 7 轮 2290→2285、第 9 轮验收图像 -5 + 视频 -15：2285→2265、第 10 轮验收 Agent 工作流两次真实运行 -5 -23：2265→2237） |
 | `visual` | （第 2 轮建的验收号） | user | 295 | 界面验收留存的资产 |
 | `tester281` | — | user | 300 | 第 3 轮后台测试号（调过积分后已还原） |
 
 ---
 
-## 12. 迭代历史（9 轮，已全部完成并验收）
+## 12. 迭代历史（10 轮，已全部完成并验收）
 
 1. **第 1 轮 · 工作台本体**：Go 后端（11 个模型、适配器、Redis 队列、ffmpeg、SSE）+ Vue3 深色三栏工作台 + 图像/视频/文档三类任务 + 8 场景 24 模板 + Agent 分镜 + 积分扣费 + 资产库；Windows 本地装好 Go/Node/MySQL/Redis/ffmpeg，写了启动脚本与 README/AGENTS。
 2. **第 2 轮 · 注册登录 + 积分体系**：`ai_users`、bcrypt、HMAC 令牌、邀请赠送、积分流水、充值套餐、`PointsPanel`、`AuthView`。
@@ -416,6 +432,15 @@ C:\aistudio
    - 分镜编辑器：画面预览占位（序号 + 比例）、时长 `spinbutton`（1–30s）、上移/下移（首尾禁用）、删除（至少保留 1 个）、`添加镜头`；增删排序后 `renumber()` 重排 `index`，提交仍逐镜头各建一个 job（`parent_job_id` 关联），不整体提交。
    - 硬约束落实：进度继续用后端真实 `job.progress`（mock 5%→100% 递增，不伪造）；`seed`（非 comfy）、镜头运动 `motion`、`生成变体` 因后端不支持不做死参数；任务 ID/排队/取消/重试/失败状态全部沿用现有 `store.jobs` 与 SSE，不破坏 `queued→running→succeeded|failed|blocked` 状态机。
    - 验收：图像（mock 扣 5）、视频（mock 扣 15、真实进度 55%→完成、播放器）、模型切换、参数按 capabilities 动态渲染、收藏/历史/分镜增删排序/桌面折叠全部实测通过；`npm run typecheck` + `npm run build` 通过。
+10. **第 10 轮 · Agent Studio 可视化工作流 + Creative Gallery 资产中心（纯前端 + localStorage，后端零改动，任务状态机不动）**：
+   - 技术选型：Vue Flow（`@vue-flow/core@1.48.1` 等 4 个依赖，与 Vue 3.5.48 兼容，经 npmmirror 安装）；类型上直接 `GraphNode<WorkflowNodeData>` 触发 TS2589 递归深度过深 → 用自定义 `WFNode` interface + `as unknown as GraphNode[]` cast 衔接；VueFlow 用 controlled 模式（`:nodes` + `:apply-default="false"`）避免 v-model 双重应用。
+   - Agent Studio：`types/workflow.ts` 定义 9 种节点 + `NODE_CAPABILITIES` 能力边界 + 5 态；`stores/workflow.ts` 实现 CRUD/撤销重做（快照栈 50）/BFS 自动布局/Agent 规划/拓扑执行；`WorkflowNode`/`InspectorPanel`/`RunPanel` 三组件；画布支持拖拽/连线/缩放/平移/多选/删除/复制/撤销重做/自动布局/保存，MiniMap + Controls + 空态引导。
+   - 执行诚实性：start/input/prompt/output 逻辑节点直接 success；llm/agent 标 failed + note「不假装执行成功」；image/video/doc 真实调 `POST /api/jobs` + SSE 轮询真实状态，成功回填 result_url；不伪造进度（无百分比就显示阶段状态）。
+   - Agent 规划：正则识别「宣传素材」→ 图像+视频+文档三生成节点（复现「需求理解→图片→视频→文案→输出」完整链条）。
+   - Creative Gallery：Masonry 瀑布流画廊（图/视频/文档）+ 搜索筛选（关键词/类型/模型/收藏）+ 作品卡片（hover 信息层/时长/收藏/状态角标）+ 详情抽屉（提示词/模型/参数/关联资产/下载/复制/再次创作/删除关联资产）+ AssetManager（上传/分类 tag/搜索/批量选择/批量删除）；收藏复用 `ai-studio-fav-jobs`；数据来自 `api.jobs({limit:200})` + `api.assets()` 真实接口，保留用户数据隔离。
+   - 后端边界诚实处理：无 workflow 接口、无 `DELETE /api/jobs/:id`（仅 cancel/retry）、assets 仅单值 tag 无 patch/批量 → 「删除」改为删除关联资产、改分类提示不支持。
+   - 本轮修复的关键 bug：Agent 规划正则未识别视频/文案（「宣传素材」只出图像）；`autoLayout` 内部重复 `pushUndo` 导致撤销无效（改 `autoLayout(recordUndo=false)` 供规划内部调用）；`makeNode` 内部重新 `uid()` 导致 edge source/target 与 node id 不匹配、连线根本不渲染（`makeNode` 增加显式 `id` 参数）；AssetManager 中文标签与后端英文 tag 错位（`ref`→参考、`output`→输出映射）。
+   - 验收：Agent 规划 3 生成节点、撤销/重做回退到空态、保存 7 节点、运行 3 节点真实提交（3 个真实 job id + 真实 URL + 积分 -23：2265→2237）、节点状态流转（待执行→运行中→成功）、属性面板三态能力标注、执行结果回填视频播放器、Gallery 画廊/筛选/详情/资产 tab、桌面端 xl 三栏布局（右栏 280px）全部实测通过；`npm run typecheck` + `npm run build` 通过（dist 647.36 kB）。
 
 ---
 
@@ -449,6 +474,10 @@ C:\aistudio
 26. **`start-all.ps1` 在 PowerShell 5.1 下 Redis 启动会报错**：`Start-Process ... -ArgumentList '--port','6379','--save',''` 里的空字符串 `''` 触发 `Cannot validate argument on parameter 'ArgumentList'`，整脚本一键跑不起来。→ 手动分步启动：Redis 去掉 `--save ''`（`Start-Process redis-server.exe -ArgumentList '--port','6379' ...`）、后端 exe、前端 `cmd /c npm run dev`（命令见 §15 与 §12 第 8 轮）。
 27. **页面级根容器 `w-screen`（=100vw）在有垂直滚动条时会横向溢出约 8px**（Windows 上 100vw 含滚动条宽）：`documentElement.scrollWidth > clientWidth`。→ 页面级根容器用 `w-full` 而非 `w-screen`（`HomeView` 已改）；固定全屏的 `Workbench`/`AdminView` 因 `overflow-hidden` 不滚动可保留 `w-screen`。
 28. **内置浏览器（headless）里 `requestFullscreen()` 会失败**（`document.fullscreenElement` 始终为 null，Promise reject）。→ 全屏按钮用 `requestFullscreen().catch(() => ui.info(...))` 兜底 + `fullscreenchange` 事件同步状态，代码本身没问题，真实浏览器里正常；验收全屏时别把「无法进入全屏」当成 bug。
+29. **Vue Flow 的 `GraphNode<T>` 泛型会触发 TS2589「Type instantiation is excessively deep」**（其 class 字段 `ClassFunc<GraphNode<...>>` 递归引用自身）。→ 自定义 `WFNode` interface（id/type/position/data/selected? + `[key:string]:unknown`），与 `applyNodeChanges`/`applyEdgeChanges`/`addEdge` 交互处用 `as unknown as GraphNode[]` cast，别继承 GraphNode。
+30. **Vue Flow controlled 模式不能用 `v-model:nodes` + 手动 `applyNodeChanges` 双管**：`@nodes-change` 里手动 apply 会与 v-model 双重应用 changes，节点位置跳变。→ 用 `:nodes="..."` + `:apply-default="false"` + `@nodes-change="applyNodeChanges"` 的受控模式（`apply-default=false` 阻止 Vue Flow 自动 apply）。
+31. **生成节点后连线不渲染，多半是 edge 的 source/target 与 node 的 id 对不上**：`makeNode(type,...)` 内部若再 `uid(type)` 生成新 id，而边用预先生成的 `startId` 作 source，两者随机值不同 → Vue Flow 解析不到 source 节点，`.vue-flow__edges` 直接为空（DOM 里只有 `.vue-flow__edge-labels`）。→ 边用的 id 必须和节点的 id 是同一个；`makeNode` 增加可选 `id` 参数显式传入。
+32. **自动布局若内部也 `pushUndo`，会让「撤销」退不到位**：规划流程 = 先 `pushUndo`（空态）→ 生成节点 → `autoLayout()`，若 `autoLayout` 再 `pushUndo`（7 节点未布局态），undo 先回退的是「布局」而非「规划」，表现像「点了撤销没反应」。→ `autoLayout(recordUndo = true)` 加开关，规划内部传 `false`。
 
 ---
 

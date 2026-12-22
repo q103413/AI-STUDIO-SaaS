@@ -77,11 +77,15 @@ function scrollToTemplates() {
 }
 
 function enterStudio(type: 'image' | 'video' | 'doc' | 'agent') {
+  // Agent Studio 已升级为独立的可视化工作流编辑器
+  if (type === 'agent') {
+    ui.goAgent()
+    return
+  }
   const map: Record<string, HomeEntry> = {
     image: { sceneId: 'ecom', taskFilter: 'image', applyTemplate: true },
     video: { sceneId: 'comic', taskFilter: 'video' },
     doc: { sceneId: 'writing', taskFilter: 'doc' },
-    agent: { mode: 'agent' },
   }
   goWorkbench(map[type])
 }

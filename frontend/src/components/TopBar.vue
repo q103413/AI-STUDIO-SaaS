@@ -8,6 +8,7 @@ import {
   Database,
   Film,
   Home,
+  Images,
   LayoutDashboard,
   LogOut,
   Plus,
@@ -18,6 +19,7 @@ import {
   UserRound,
   Wifi,
   WifiOff,
+  Workflow,
 } from 'lucide-vue-next'
 import { useWorkbenchStore } from '@/stores/workbench'
 import { useSseStore } from '@/stores/sse'
@@ -176,6 +178,25 @@ async function logout() {
     <button class="btn-icon shrink-0 hidden md:grid" title="返回首页" @click="ui.goHome()">
       <Home class="w-4 h-4" />
     </button>
+
+    <div class="hidden md:flex items-center gap-1 shrink-0">
+      <button
+        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
+        :class="ui.view === 'agent' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
+        title="Agent Studio：可视化智能创作工作流"
+        @click="ui.goAgent()"
+      >
+        <Workflow class="w-3.5 h-3.5" />Agent Studio
+      </button>
+      <button
+        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
+        :class="ui.view === 'gallery' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
+        title="作品画廊：数字资产管理中心"
+        @click="ui.goGallery()"
+      >
+        <Images class="w-3.5 h-3.5" />画廊
+      </button>
+    </div>
 
     <div class="h-8 w-px bg-line/80 mx-1 hidden md:block" />
 

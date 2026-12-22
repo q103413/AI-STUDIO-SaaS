@@ -128,7 +128,7 @@
 4. **诚实交互**：点"取消生成"时立刻在 UI 置灰/隐藏，不卡等上游接口超时；文案提示"若模型已开始渲染，可能仍会产生少量费用"。
 5. **任务类型**：`task_type` 目前为 `image | video | doc`。新增 `doc` 分支时，前后端、`JobCard` 预览、`AssetPanel` 卡片、画布过滤器都要同时覆盖；文档任务不拼图像风格的「负向提示词」，`api/jobs.go` 里已单独短路。
 6. **视觉特效**：极光漂移（`.aurora::before`）、卡片渐变描边（`.card-surface::after`）、主按钮流光（`.btn-primary::after`）、生成中扫描线（`.scanline`）、文档纸面（`.card-doc / .doc-surface`）都在 `src/style.css`；关键帧在 `tailwind.config.js`。注意：**滚动容器内的卡片不要用 `backdrop-filter`**，实测会让后续兄弟节点不绘制。
-7. **账号相关界面**：未登录时 `/` 直接渲染 `AuthView`（左品牌区 + 右登录/注册表单，`lg` 以下只留表单），登录后 `App.vue` 用 `ui.view` 四视图切换（`home | workbench | admin`，第 8 轮起默认进 `home`），先落到 `HomeView`（创作首页）再「进入工作台」；顶栏右侧是「积分胶囊 + 头像菜单」，菜单用 `Teleport to body` + `fixed` 定位——**顶栏有 `backdrop-blur`，溢出顶栏的绝对定位子节点会被裁掉**，桶装下拉一律 Teleport；积分弹窗入口统一走 `ui.openPoints()`，`402 insufficient_points` 也会自动打开它。
+7. **账号相关界面**：未登录时 `/` 直接渲染 `AuthView`（左品牌区 + 右登录/注册表单，`lg` 以下只留表单），登录后 `App.vue` 用 `ui.view` 六视图切换（`home | workbench | admin | agent | gallery`，第 8 轮起默认进 `home`），先落到 `HomeView`（创作首页）再「进入工作台」；顶栏右侧是「积分胶囊 + 头像菜单」，菜单用 `Teleport to body` + `fixed` 定位——**顶栏有 `backdrop-blur`，溢出顶栏的绝对定位子节点会被裁掉**，桶装下拉一律 Teleport；积分弹窗入口统一走 `ui.openPoints()`，`402 insufficient_points` 也会自动打开它。
 8. **管理后台界面**：`ui.view`（`workbench | admin`）切换顶层视图，`App.vue` 里 `admin` 且 `role=admin` 才渲染 `AdminView`（左侧导航 + 顶栏 + 内容区，子页在 `src/components/admin/`）。**后台 shell 的 header / aside 故意不用 `backdrop-blur`**：实测 `backdrop-filter` 会让同屏内容区的大块卡片整片不绘制（截图与真实浏览器都可能复现），要半透明底色就上实色 `bg-ink-900`。行内保存的表格用「drafts 草稿对象 + watch 初始化」，不要在模板里 `v-model` 调用函数创建对象（渲染期改响应式会抖动）。
 9. **顶部场景主视觉**：`ScenarioHero` 放在中栏最上方（仅「自由创作」模式），主图是 `public/heroes/<sceneId>.jpg`（8 张 1600×900，构建时拷进 `dist/heroes/`），文案在 `src/data/heroes.ts`。**场景状态只有一份**：`Workbench.vue` 的 `activeSceneId`，大图、底部胶片条、场景库三处共用；场景库 `@mouseenter` 发 `preview` 做悬停预览，`@mouseleave` 清空回落到已选场景；大图「套用」等价于点该场景第一条模板（走同一个 `onApplyScenario`，模型 / 比例 / 风格 / 提示词一起切）。
    - **主图进场动画不要用透明度**：内置浏览器截图或后台标签页里 CSS 动画会被暂停在 `from` 帧，`opacity:0` 会让整块大图直接不可见（本轮实测），所以 `heroIn` 只做 `scale(1.05) → none`，任何情况下图片都在。
@@ -170,6 +170,13 @@
     - **提示词 `示例` + `清空`**：示例下拉按 `isDoc/video/image` 三套句库（复用 `INSPIRE_*`），点外部关闭（`onDocPointer` 一并处理 `exampleWrap`）；`clearAll` 清 prompt/negative/style。
     - **分镜增删排序**：`StoryboardPanel` 的 `addShot/removeShot/moveShot/updateDuration`，增删排序后 `renumber()` 重排 `index`（1..n）；**提交仍逐镜头各建一个 job（`parent_job_id` 关联），不整体提交**，`/agent/plan` 只负责拆镜头。
     - **禁止伪造进度 / 死参数**：进度只用后端真实 `job.progress`（mock 引擎 5%→100% 递增）；后端 `sanitizeParams` 只保留 `capabilities.params` 声明过的字段，`seed`（非 comfy）、`motion`（镜头运动）、`生成变体` 后端不支持 → 不做死参数，任务状态机（`queued→running→succeeded|failed|blocked`、`canceling→canceled`、重试建新 job_id）一律不动。
+17. **Agent Studio + Creative Gallery（第 10 轮，纯前端 + localStorage，后端零改动）**：
+    - **Vue Flow 三铁律**：① 节点类型别继承 `GraphNode<T>`（TS2589 递归深度过深），用自定义 `WFNode` interface + `as unknown as GraphNode[]` cast；② 受控模式用 `:nodes` + `:apply-default="false"` + `@nodes-change` 手动 apply，不要 `v-model:nodes` 双管；③ 边的 `source/target` 必须与节点的 `id` 是同一个（`makeNode` 增加显式 `id` 参数），否则连线不渲染（DOM 里只有 `.vue-flow__edge-labels` 没有 `.vue-flow__edges`）。
+    - **执行诚实性（硬约束）**：后端只有 `image/video/doc` 三类可执行节点（走 `POST /api/jobs` + SSE 真实追踪）；`llm/agent` 是「未接后端」占位节点（运行标 failed + note，**绝不假装执行成功**）；`start/input/prompt/output` 是纯前端逻辑节点。**不伪造百分比进度**——后端无百分比就显示阶段状态（queued/running/…）。
+    - **撤销/重做**：快照栈（MAX_UNDO=50），`pushUndo` 在 add/remove/位置拖拽结束/connect 前；**自动布局内部不要重复 pushUndo**（`autoLayout(recordUndo=false)` 供规划/内部调用），否则「撤销」先退布局而非退规划。
+    - **数据模型与接口边界**：`types/workflow.ts` 的 `Workflow`（nodes/edges）JSON 形态即未来 Go 后端 `workflows/workflow_nodes/workflow_edges` 三表的落库契约；`copyWorkflow` 输出 JSON 供后端落库。后端目前**无 workflow 接口**，工作流只落 `localStorage['ai-studio-workflows']`。
+    - **Gallery 数据真实性与隔离**：画廊/资产只信 `api.jobs({limit:200})`（不传 project_id=当前用户全部任务）+ `api.assets()`，收藏复用 `ai-studio-fav-jobs`；后端 assets 只有单值 `tag`（`ref`/`output`/自定义）且无 patch/批量 → 改分类弹「不支持」提示，作品「删除」= 删除关联资产（任务记录保留，后端无 `DELETE /api/jobs/:id`）。
+    - **标签中英映射**：后端 `tag` 存英文 `ref`/`output`，UI 显示「参考/输出」；AssetManager 的 `TAGS` 用 `{value,label}` 数组，别把中文标签当成后端值直接筛选。
 
 ---
 
