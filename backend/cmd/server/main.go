@@ -23,6 +23,7 @@ import (
 	"aistudio/backend/internal/store"
 	"aistudio/backend/internal/worker"
 
+	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -30,8 +31,11 @@ func main() {
 	cfg := config.Load()
 	log.Printf("AI Studio 后端启动：env=%s port=%d storage=%s", cfg.Env, cfg.Port, cfg.StorageDir)
 
-	if cfg.Production() && cfg.AuthSecret == "ai-studio-local-dev-secret-change-me" {
-		log.Fatal("生产环境必须配置随机 AUTH_SECRET，禁止使用默认开发值")
+	if cfg.Production() {
+		gin.SetMode(gin.ReleaseMode)
+		if cfg.AuthSecret == "ai-studio-local-dev-secret-change-me" {
+			log.Fatal("生产环境必须配置随机 AUTH_SECRET，禁止使用默认开发值")
+		}
 	}
 
 	if cfg.MySQLAdminDSN != "" {

@@ -99,6 +99,7 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: production
+      GIN_MODE: release
       APP_PORT: "8080"
       APP_PUBLIC_BASE: ${APP_PUBLIC_BASE}
       MYSQL_DSN: ${MYSQL_DSN}
