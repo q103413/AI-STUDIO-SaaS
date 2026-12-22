@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   Activity,
+  Bot,
   Box,
   ChevronDown,
   Coins,
@@ -10,6 +11,7 @@ import {
   Film,
   Home,
   Images,
+  Layers,
   LayoutDashboard,
   LogOut,
   PenTool,
@@ -213,6 +215,22 @@ async function logout() {
         @click="ui.goCanvas()"
       >
         <PenTool class="w-3.5 h-3.5" />AI Canvas
+      </button>
+      <button
+        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
+        :class="ui.view === 'astra' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
+        title="Astra：GPT-6.3 Astra 多模态理解体验（未接入演示）"
+        @click="ui.goAstra()"
+      >
+        <Bot class="w-3.5 h-3.5" />Astra
+      </button>
+      <button
+        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
+        :class="ui.view === 'multimodal' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
+        title="多模态实验室：图片 / 视频 / 音频理解与时间轴字幕"
+        @click="ui.goMultimodal()"
+      >
+        <Layers class="w-3.5 h-3.5" />Lab
       </button>
     </div>
 

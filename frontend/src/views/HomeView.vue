@@ -76,7 +76,7 @@ function scrollToTemplates() {
   document.getElementById('templates')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-function enterStudio(type: 'image' | 'video' | 'doc' | 'agent' | 'modelstudio' | 'canvas') {
+function enterStudio(type: 'image' | 'video' | 'doc' | 'agent' | 'modelstudio' | 'canvas' | 'astra' | 'multimodal') {
   // Agent Studio 已升级为独立的可视化工作流编辑器
   if (type === 'agent') {
     ui.goAgent()
@@ -90,6 +90,16 @@ function enterStudio(type: 'image' | 'video' | 'doc' | 'agent' | 'modelstudio' |
   // AI 画布是独立的 Konva 无限画布
   if (type === 'canvas') {
     ui.goCanvas()
+    return
+  }
+  // Astra 是 GPT-6.3 Astra 多模态理解体验页
+  if (type === 'astra') {
+    ui.goAstra()
+    return
+  }
+  // 多模态实验室是图片/视频/音频理解体验中心
+  if (type === 'multimodal') {
+    ui.goMultimodal()
     return
   }
   const map: Record<string, HomeEntry> = {

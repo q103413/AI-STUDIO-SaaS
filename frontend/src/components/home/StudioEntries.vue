@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ArrowUpRight, Box, FileText, Image as ImageIcon, PenTool, Video as VideoIcon, Workflow } from 'lucide-vue-next'
+import { ArrowUpRight, Bot, Box, FileText, Image as ImageIcon, Layers, PenTool, Video as VideoIcon, Workflow } from 'lucide-vue-next'
 import { heroImage } from '@/data/heroes'
 
 const emit = defineEmits<{
-  (e: 'enter', type: 'image' | 'video' | 'doc' | 'agent' | 'modelstudio' | 'canvas'): void
+  (e: 'enter', type: 'image' | 'video' | 'doc' | 'agent' | 'modelstudio' | 'canvas' | 'astra' | 'multimodal'): void
 }>()
 
 const ENTRIES = [
@@ -73,6 +73,28 @@ const ENTRIES = [
     ring: 'group-hover:border-aqua/70 group-hover:shadow-[0_20px_60px_-24px_rgba(34,211,238,.7)]',
     chip: 'text-aqua border-aqua/35 bg-aqua/15',
   },
+  {
+    type: 'astra' as const,
+    title: 'Astra Intelligence',
+    zh: 'Astra 多模态理解',
+    desc: 'GPT-6.3 Astra 推理与多模态理解体验（未接入演示）',
+    img: heroImage('writing'),
+    icon: Bot,
+    tone: 'ok',
+    ring: 'group-hover:border-ok/70 group-hover:shadow-[0_20px_60px_-24px_rgba(52,211,153,.7)]',
+    chip: 'text-ok border-ok/35 bg-ok/15',
+  },
+  {
+    type: 'multimodal' as const,
+    title: 'Multimodal Lab',
+    zh: '多模态实验室',
+    desc: '图片 / 视频 / 音频理解，时间轴与字幕编辑（未接入演示）',
+    img: heroImage('music'),
+    icon: Layers,
+    tone: 'warn',
+    ring: 'group-hover:border-warn/70 group-hover:shadow-[0_20px_60px_-24px_rgba(251,191,36,.7)]',
+    chip: 'text-warn border-warn/35 bg-warn/15',
+  },
 ]
 </script>
 
@@ -84,10 +106,10 @@ const ENTRIES = [
           <p class="section-title mb-1.5">Create Anything</p>
           <h2 class="text-[22px] md:text-[26px] font-bold tracking-tight text-txt">选择一个工作室开始</h2>
         </div>
-        <p class="hidden md:block text-[12px] text-faint">图片 · 视频 · 文档 · Agent · 3D · 画布全链路</p>
+        <p class="hidden md:block text-[12px] text-faint">图片 · 视频 · 文档 · Agent · 3D · 画布 · Astra · 多模态</p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-8 gap-4">
         <button
           v-for="e in ENTRIES"
           :key="e.type"

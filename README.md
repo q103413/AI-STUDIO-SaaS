@@ -3,7 +3,7 @@
 Windows 原生的全栈「图像 / 视频生成工作台」：Go 后端 + Vue 3 前端 + MySQL + Redis + FFmpeg，全部依赖直接装在系统里，不使用 Docker。
 三方大模型（火山方舟 / OpenAI 兼容 / 可灵 / 本地 ComfyUI）通过统一适配器接入，**密钥由你自己填在 `.env` 里**；不填 Key 时用内置「本地模拟」引擎也能把队列、SSE、资产库整条链路跑通。
 
-> 📘 **接手先读 [`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md)**：环境版本、端口、`.env` 全表、7 张表、39 个接口、前端结构、8 场景 25 模板、模型定价、账号现状、十二轮迭代记录、35 条踩坑、从零还原步骤，全在一个文件里。
+> 📘 **接手先读 [`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md)**：环境版本、端口、`.env` 全表、7 张表、39 个接口、前端结构、8 场景 25 模板、模型定价、账号现状、十二轮迭代记录、36 条踩坑、从零还原步骤，全在一个文件里。
 > 改代码前另读 [`AGENTS.md`](AGENTS.md)：权限 / 积分 / 状态机铁律与前端视觉规范。
 
 ## 一键启动
@@ -187,6 +187,24 @@ SIGNUP_BONUS_POINTS=300    # 新用户注册赠送积分
 - **编辑能力**：选中移动、Shift 多选、缩放旋转（Transformer）、Delete 删除、Ctrl+Z/Y 撤销重做、参考图管理（上传 / 列表 / 点击加入画布）、提示词编辑。
 - **高级功能前端交互**：局部选区（选区工具 → Inpainting 面板显示选区坐标 + AI 填充按钮）、Outpainting（4 方向 + AI 扩图按钮）；AI 编辑按钮统一标「未接入」，不伪装真实生成。
 - **按需加载**：konva 隔离成独立 chunk（gzip ~70 kB），首屏主包不受影响。
+
+## Astra Intelligence Studio · GPT-6.3 Astra（第 12 轮）
+
+顶栏「Astra」或首页「Astra Intelligence」进入，GPT-6.3 Astra 专属多模态理解体验页（模型 ID `gpt-6.3-astra`，**推理 + 多模态理解模型，不当作图片/视频生成模型**）：
+
+- **7 类能力**：Reasoning / Visual Intelligence / Audio Understanding / Video Understanding / Coding / Research / Agentic Workflow。
+- **Playground**：文本输入 + 图片 / 音频 / 视频多模态上传 + Markdown 结果 + 代码高亮 + 历史会话 + 使用情况。
+- **诚实未接入**：后端未配置 Key 时显示「未接入」，发送返回**明确标注的静态演示**（不伪装真实响应）；接入后走统一后端 Provider（不暴露 Key、正确处理流式与上传限制）。
+- **按需加载**：marked + highlight.js 隔离成独立 chunk（gzip ~43 kB），首屏主包不受影响。
+
+## Multimodal Intelligence Lab · 多模态体验中心（第 12 轮）
+
+顶栏「Lab」或首页「Multimodal Lab」进入，图片 / 视频 / 音频理解体验中心：
+
+- **左上传 / 中预览 / 右分析**：上传图片（缩略图预览）、视频（原生播放器）、音频（Web Audio 波形 + 播放）。
+- **时间轴 + 字幕编辑**：视频自动加载演示字幕，支持点击跳转、文本编辑、添加 / 删除字幕、播放头跟随。
+- **AI 分析结果**：图片理解 / 视频理解 / 镜头与场景识别 / 视频摘要 / 语音转录展示；当前未接入，展示明确标注的演示数据，真实分析需配置多模态模型 API。
+- **零依赖**：原生 `<video>/<audio>` + Canvas 自写波形与时间轴，独立 chunk 仅 gzip ~6 kB。
 
 ## 场景库与文档生成
 

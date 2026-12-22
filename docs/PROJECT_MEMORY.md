@@ -1,7 +1,7 @@
 # AI Studio Workbench · 项目全量记忆（交接 / 还原手册）
 
 > 这份文档的唯一目的：**换一台机器、换一个人、过半年回来，只看这一个文件就能把这个项目完整跑起来并继续迭代。**
-> 最后更新：2026-12-22（第 1～12 轮迭代全部完成，第 12 轮含 3D Model Studio / AI Canvas）。命令、端口、账号、坑点都以本文为准；与代码冲突时以代码为准，并回来更新本文。
+> 最后更新：2026-12-22（第 1～12 轮迭代全部完成，第 12 轮含 3D Model Studio / AI Canvas / Astra / Multimodal Lab 四模块）。命令、端口、账号、坑点都以本文为准；与代码冲突时以代码为准，并回来更新本文。
 
 ---
 
@@ -272,15 +272,17 @@ C:\aistudio
 
 **技术**：Vue 3 `<script setup>` + TS + Pinia + Vue Router（`/` 单页，`ui.view` 切视图）+ Tailwind（自定义 `ink/brand/aqua/ok/warn/bad` 色板、`brand-grad`、`brand-grad-x`、`fade-up/pop/breathe/drift/sheen/float/float-slow/spin-slow/gradient-x/pulse-soft/toast-bar/beam` 动画、`glow-aqua/glow-warn` 阴影）。
 
-**视图**（第 12 轮起 `App.vue` 用 `ui.view` 八视图切换：`AuthView / AdminView / HomeView / Workbench / AgentStudio / Gallery / ModelStudio / CanvasView`，登录后默认 `home`；仍无 vue-router，靠 `ui.view` 驱动）
+**视图**（第 12 轮起 `App.vue` 用 `ui.view` 十视图切换：`AuthView / AdminView / HomeView / Workbench / AgentStudio / Gallery / ModelStudio / CanvasView / AstraView / MultimodalView`，登录后默认 `home`；仍无 vue-router，靠 `ui.view` 驱动）
 - `AuthView.vue`：未登录时的左右分栏登录/注册（`lg` 以下只留表单），注册页签受 `ui.registerEnabled` 控制；第 6 轮起左侧是「品牌 logo 光环 + 渐变大标题 + 8 场景大图马赛克（漂浮动画）+ 8/25/11 数字统计 + 三条亮点」，表单卡顶有流动渐变线，输入框 `group-focus-within` 图标变色。
-- `HomeView.vue`（第 8 轮新增）：创作首页，登录后默认落地页。精简顶导航（logo + 积分胶囊 + 「进入工作台」+ 头像下拉[成就/充值/退出]）+ `HomeHero`（电影级 Hero）/ `HomeStats`（真实统计 + 最近使用）/ `StudioEntries`（第 12 轮起六创作入口：图像/视频/文档/Agent/3D 模型工坊/AI 画布）/ `TemplateCarousel`（精选模板横滚）/ `RecentWorks`（最近创作画廊）+ 页脚；Teleport 挂 `PointsPanel`、`Achievements`。`onMounted` 调 `api.jobs({ limit: 60 })`（不传 project_id = 返回当前用户全部任务）算统计与最近作品。`enterStudio('agent')` 已改跳 `ui.goAgent()`，`enterStudio('modelstudio')` 跳 `ui.goModelStudio()`，`enterStudio('canvas')` 跳 `ui.goCanvas()`。
+- `HomeView.vue`（第 8 轮新增）：创作首页，登录后默认落地页。精简顶导航（logo + 积分胶囊 + 「进入工作台」+ 头像下拉[成就/充值/退出]）+ `HomeHero`（电影级 Hero）/ `HomeStats`（真实统计 + 最近使用）/ `StudioEntries`（第 12 轮起八创作入口：图像/视频/文档/Agent/3D 模型工坊/AI 画布/Astra/多模态实验室）/ `TemplateCarousel`（精选模板横滚）/ `RecentWorks`（最近创作画廊）+ 页脚；Teleport 挂 `PointsPanel`、`Achievements`。`onMounted` 调 `api.jobs({ limit: 60 })`（不传 project_id = 返回当前用户全部任务）算统计与最近作品。`enterStudio('agent')` 跳 `ui.goAgent()`，`enterStudio('modelstudio')` 跳 `ui.goModelStudio()`，`enterStudio('canvas')` 跳 `ui.goCanvas()`，`enterStudio('astra')` 跳 `ui.goAstra()`，`enterStudio('multimodal')` 跳 `ui.goMultimodal()`。
 - `Workbench.vue`：三栏工作台（下方结构）。
 - `AdminView.vue`：管理后台外壳，左导航 5 项 + 内容区，`返回创作工作台`。
 - `AgentStudio.vue`（第 10 轮新增）：可视化工作流编辑器，见「Agent Studio / Creative Gallery」小节。
 - `Gallery.vue`（第 10 轮新增）：作品画廊 + 素材资产管理中心，见「Agent Studio / Creative Gallery」小节。
 - `ModelStudio.vue`（第 12 轮新增）：3D 模型工坊，Three.js 查看器，见「第 12 轮 · 3D Model Studio」小节。
 - `CanvasView.vue`（第 12 轮新增）：AI 无限画布，Konva 图层编辑，见「第 12 轮 · AI Canvas」小节。
+- `AstraView.vue`（第 12 轮新增）：GPT-6.3 Astra 多模态理解体验页，见「第 12 轮 · Astra」小节。
+- `MultimodalView.vue`（第 12 轮新增）：多模态体验中心（图片/视频/音频理解 + 时间轴字幕），见「第 12 轮 · Multimodal Lab」小节。
 
 **工作台三栏**
 - 左：功能模式（自由创作 / Agent 分镜）→ `ModelPicker` → `DynamicParamForm`（完全由 capabilities 渲染）→ 参考图槽。
@@ -462,6 +464,20 @@ C:\aistudio
     - 视图接入：`ui.view` 七视图 → 八视图（加 `'canvas'` + `goCanvas()`）；`App.vue` 加 `CanvasView` defineAsyncComponent；`TopBar` 导航加「AI Canvas」按钮；首页 `StudioEntries` 加第 6 个「AI Canvas」入口卡片（`enterStudio('canvas')` → `goCanvas()`），网格改 `xl:grid-cols-6`。
     - 代码分割：CanvasView chunk 222.08 kB（gzip 70.12 kB，konva 按需加载），首屏主包 316.44 kB 不变。
     - 验收：文本放置（图层 0→1）、矩形拖拽（1→2）、选区 + Inpainting 面板出现（AI 填充按钮 + 选区坐标）、撤销（2→1）/重做（1→2）、图层删除（2→1）、图片上传（1→2，图片置顶）、图层上移排序（[图片,文本]→[文本,图片]）、导出 PNG 点击无报错、AI 未接入态（未接入 tag + AI 填充/AI 扩图按钮明确标注）、Outpainting 4 方向、参考图上传 UI、390×844 窄屏无横向溢出（bodyW=390=vw）全部实测通过；`npm run typecheck` + `npm run build` 通过。demo 积分不变（画布纯前端，不扣分）。
+14. **第 12 轮 · Astra Intelligence Studio（纯前端 + marked/highlight.js，后端零改动，任务状态机不动）**：
+    - 定位：GPT-6.3 Astra（模型 ID `gpt-6.3-astra`）专属体验页，参考官方文档 `developers.openai.com/api/docs/models/gpt-6.3-astra`。**Astra 是推理 + 多模态理解模型，明确不当作图片/视频生成模型**（页面标注「理解与分析模型，不生成图片 / 视频」）。
+    - 技术：`marked`（Markdown → HTML）+ `highlight.js`（代码高亮，core + js/ts/python/go/bash/json 六语言按需注册），AstraView 独立 chunk。
+    - 文件：`data/astraDefs.ts`（7 能力分类 Reasoning/Visual Intelligence/Audio Understanding/Video Understanding/Coding/Research/Agentic Workflow + 模型参数 + buildDemoResponse 静态演示）、`stores/astra.ts`（会话历史 localStorage['ai-studio-astra-chats'] + 消息 + connected=false 固定）、`components/astra/MarkdownView.vue`（marked + hljs 渲染）、`views/AstraView.vue`（左栏会话历史/使用情况 + 中栏模型介绍/Playground + 右栏能力/参数/接入状态）。
+    - Playground：文本输入 + 图片/音频/视频多模态上传（FileReader dataURL 预览）+ 发送；**未接入态发送返回静态 Demo 响应（buildDemoResponse 明确标注「交互演示，非真实模型响应」），展示 Markdown 标题/表格/代码高亮**；接入后走统一后端 Provider（不暴露 Key、流式响应、上传限制）。
+    - 视图接入：`ui.view` 八视图 → 九视图（加 `'astra'` + `goAstra()`）；`App.vue` 加 AstraView 异步组件；TopBar 加「Astra」按钮；首页 StudioEntries 加第 7 个「Astra Intelligence」入口卡片。
+    - 代码分割：AstraView chunk 128.21 kB（gzip 42.84 kB，marked + highlight.js），首屏主包不变。
+    - 验收：页面结构（标题/未接入/模型 ID/7 能力/参数/输入/发送）、发送 → Demo 响应（交互演示标注 + 用户消息 + Markdown 标题 + 2 个代码块均 hljs 高亮 + 表格）、图片附件上传（dataURL 缩略图预览）、会话新建（空态 + 能力网格 + 使用情况统计）、390×844 无横向溢出全部实测通过；`npm run typecheck` + `npm run build` 通过。
+15. **第 12 轮 · Multimodal Intelligence Lab（纯前端 + 原生 media/Canvas，后端零改动，任务状态机不动）**：
+    - 定位：多模态体验中心，功能覆盖图片理解、视频理解、音频理解、视频字幕、镜头/场景识别、视频摘要、音频波形、语音转录展示、视频时间轴。**先实现播放器/上传/时间轴/字幕编辑和前端交互，真实多模态分析必须走已配置模型 API（当前未接入）**。
+    - 技术：原生 `<video>/<audio>` + Canvas 自写音频波形（Web Audio API decodeAudioData 降采样 240 峰值）+ 自写时间轴，零新依赖（MultimodalView chunk 仅 14.17 kB）。
+    - 文件：`data/multimodalDefs.ts`（演示字幕 + 图片/视频/音频三套 DemoAnalysis 均标「演示/未接入」）、`stores/multimodal.ts`（文件列表 + 字幕 + 分析结果 + connected=false）、`components/multimodal/AudioWaveform.vue`（真实解码绘制波形，失败回退模拟波形）、`components/multimodal/MediaTimeline.vue`（时间刻度 + 字幕色块轨道 + 播放头 + 字幕列表可编辑/增删）、`views/MultimodalView.vue`（左上传+文件列表 / 中播放器+底部时间轴 / 右 AI 分析结果）。
+    - 视图接入：`ui.view` 九视图 → 十视图（加 `'multimodal'` + `goMultimodal()`）；`App.vue` 加 MultimodalView 异步组件；TopBar 加「Lab」按钮；首页 StudioEntries 加第 8 个「Multimodal Lab」入口卡片（网格改 `2xl:grid-cols-8`）。
+    - 验收：图片上传（blob 预览 + 摘要/对象识别/场景演示分析）、视频上传（5 秒播放器 + 时间轴 + 3 条演示字幕 + 镜头识别/视频摘要）、字幕编辑（改文本即时生效）、音频上传（波形 canvas + 语音转录分析）、390×844 无横向溢出全部实测通过；`npm run typecheck` + `npm run build` 通过。demo 积分不变（纯前端，不扣分）。
 
 ---
 
@@ -502,6 +518,7 @@ C:\aistudio
 33. **网格里的缩略视频无 `preload="metadata"` 会立即拉全部视频源**：`AssetManager` 素材网格每个 `<video :src>` 若不带 `preload`，浏览器会立即下载所有视频全量（几十 MB 白烧首屏带宽）；`JobCard` 成功态已经写了 `preload="metadata"` + `poster` 所以没事。→ 网格缩略视频统一 `preload="metadata"` + `:poster="thumb_url"`，点击预览时再全量加载；图片侧统一 `loading="lazy"` 兜底。
 34. **three.js 的类型坑**：① `THREE.Material` 基类型没有 `map` 属性，遍历 `mesh.material` 释放贴图时直接 `m.map` 报 TS2339 → 断言成 `THREE.MeshStandardMaterial` 再取 `map`；② `GLTFLoader/OBJLoader.load` 的 onError 回调参数被 TS 推断为 `{}`，`e.message` 报 TS2339 → 显式标注 `(e: unknown)` + `e instanceof Error ? e.message : '...'`；③ Vite dev 首次按需 `import('three')` 编译较慢（>2.5s），浏览器验收时异步组件 chunk 还没加载完，`getState` 可能读到旧视图 DOM → 点击进入 3D Studio 后至少等 4s 再断言 canvas/stage，别把「还没加载完」当成「没跳转」。
 35. **konva 的类型坑 + 自动化环境 resize 限制**：① `Konva.Node` 不能直接传给 `Transformer.nodes()`（要求 `Shape[] | Group`）和 `Layer.add()`（要求 `Shape | Group | Layer`）→ `buildNode` 返回类型声明为 `Konva.Shape | null`，`transformer.nodes(nodes as Konva.Shape[])`；② `loadImage` 返回 `HTMLImageElement | null` 时 `new Konva.Image({ image })` 报 null 不匹配 → 返回类型声明非空 `HTMLImageElement`；③ 记录拖拽起点后要在下文读 `scale` → `drawStart` 类型定义一次性带 `scale` 字段，别用 `{...drawStart, scale}` 扩展（TS2353 会报多余属性）。④ **内置浏览器里 `Emulation.setDeviceMetricsOverride` 改 viewport 不派发 `window.resize`，且 tab 不可见时 rAF 暂停导致 `ResizeObserver` 也不触发**（手动改容器宽度 `fired=0`）→ 窄屏下 Konva Stage 无法在自动化环境验证自适应重绘，但代码本身「ResizeObserver + window resize 双兜底」正确、真实可见浏览器正常；验收窄屏只验证「无横向溢出」（`body.scrollWidth <= innerWidth`），别把「canvas 内部没重绘」误判为代码 bug。
+36. **Pinia store 新增方法（如 `goAstra`/`goMultimodal`）在 dev server HMR 下不会热更新到已挂载组件**：TopBar 引用的 store 实例仍是旧版本，点击报 `Uncaught TypeError: $setup.ui.goAstra is not a function`，页面停在原地。→ 改完 `stores/ui.ts` 等 Pinia store 后，浏览器验收前**必须重启 dev server**（杀掉 5173 进程再 `npm run dev`），reload 页面不一定够；这也是「点击没反应」的常见根因，先看 `tab.dev.logs()` 确认是否 `xxx is not a function` 再动手改别的。另：marked 的 `parse()` 返回类型是 `string | Promise<string>`（同步模式用 `as string` 断言）；highlight.js 按需注册语言（`highlight.js/lib/core` + 具体语言模块），并 import `highlight.js/styles/github-dark.css` 提供 token 配色。
 
 ---
 
