@@ -1,7 +1,7 @@
 # AI Studio Workbench · 项目全量记忆（交接 / 还原手册）
 
 > 这份文档的唯一目的：**换一台机器、换一个人、过半年回来，只看这一个文件就能把这个项目完整跑起来并继续迭代。**
-> 最后更新：2026-12-22（第 1～12 轮迭代全部完成，第 12 轮含 3D Model Studio / AI Canvas / Astra / Multimodal Lab 四模块）。命令、端口、账号、坑点都以本文为准；与代码冲突时以代码为准，并回来更新本文。
+> 最后更新：2026-12-22（第 1～12 轮迭代全部完成，第 12 轮含 3D Model Studio / AI Canvas / Astra / Multimodal Lab / AI Director 五模块）。命令、端口、账号、坑点都以本文为准；与代码冲突时以代码为准，并回来更新本文。
 
 ---
 
@@ -272,9 +272,9 @@ C:\aistudio
 
 **技术**：Vue 3 `<script setup>` + TS + Pinia + Vue Router（`/` 单页，`ui.view` 切视图）+ Tailwind（自定义 `ink/brand/aqua/ok/warn/bad` 色板、`brand-grad`、`brand-grad-x`、`fade-up/pop/breathe/drift/sheen/float/float-slow/spin-slow/gradient-x/pulse-soft/toast-bar/beam` 动画、`glow-aqua/glow-warn` 阴影）。
 
-**视图**（第 12 轮起 `App.vue` 用 `ui.view` 十视图切换：`AuthView / AdminView / HomeView / Workbench / AgentStudio / Gallery / ModelStudio / CanvasView / AstraView / MultimodalView`，登录后默认 `home`；仍无 vue-router，靠 `ui.view` 驱动）
+**视图**（第 12 轮起 `App.vue` 用 `ui.view` 十一视图切换：`AuthView / AdminView / HomeView / Workbench / AgentStudio / Gallery / ModelStudio / CanvasView / AstraView / MultimodalView / DirectorView`，登录后默认 `home`；仍无 vue-router，靠 `ui.view` 驱动）
 - `AuthView.vue`：未登录时的左右分栏登录/注册（`lg` 以下只留表单），注册页签受 `ui.registerEnabled` 控制；第 6 轮起左侧是「品牌 logo 光环 + 渐变大标题 + 8 场景大图马赛克（漂浮动画）+ 8/25/11 数字统计 + 三条亮点」，表单卡顶有流动渐变线，输入框 `group-focus-within` 图标变色。
-- `HomeView.vue`（第 8 轮新增）：创作首页，登录后默认落地页。精简顶导航（logo + 积分胶囊 + 「进入工作台」+ 头像下拉[成就/充值/退出]）+ `HomeHero`（电影级 Hero）/ `HomeStats`（真实统计 + 最近使用）/ `StudioEntries`（第 12 轮起八创作入口：图像/视频/文档/Agent/3D 模型工坊/AI 画布/Astra/多模态实验室）/ `TemplateCarousel`（精选模板横滚）/ `RecentWorks`（最近创作画廊）+ 页脚；Teleport 挂 `PointsPanel`、`Achievements`。`onMounted` 调 `api.jobs({ limit: 60 })`（不传 project_id = 返回当前用户全部任务）算统计与最近作品。`enterStudio('agent')` 跳 `ui.goAgent()`，`enterStudio('modelstudio')` 跳 `ui.goModelStudio()`，`enterStudio('canvas')` 跳 `ui.goCanvas()`，`enterStudio('astra')` 跳 `ui.goAstra()`，`enterStudio('multimodal')` 跳 `ui.goMultimodal()`。
+- `HomeView.vue`（第 8 轮新增）：创作首页，登录后默认落地页。精简顶导航（logo + 积分胶囊 + 「进入工作台」+ 头像下拉[成就/充值/退出]）+ `HomeHero`（电影级 Hero）/ `HomeStats`（真实统计 + 最近使用）/ `StudioEntries`（第 12 轮起九创作入口：图像/视频/文档/Agent/3D 模型工坊/AI 画布/Astra/多模态实验室/AI 导演工作站）/ `TemplateCarousel`（精选模板横滚）/ `RecentWorks`（最近创作画廊）+ 页脚；Teleport 挂 `PointsPanel`、`Achievements`。`onMounted` 调 `api.jobs({ limit: 60 })`（不传 project_id = 返回当前用户全部任务）算统计与最近作品。`enterStudio('agent')` 跳 `ui.goAgent()`，`enterStudio('modelstudio')` 跳 `ui.goModelStudio()`，`enterStudio('canvas')` 跳 `ui.goCanvas()`，`enterStudio('astra')` 跳 `ui.goAstra()`，`enterStudio('multimodal')` 跳 `ui.goMultimodal()`，`enterStudio('director')` 跳 `ui.goDirector()`。
 - `Workbench.vue`：三栏工作台（下方结构）。
 - `AdminView.vue`：管理后台外壳，左导航 5 项 + 内容区，`返回创作工作台`。
 - `AgentStudio.vue`（第 10 轮新增）：可视化工作流编辑器，见「Agent Studio / Creative Gallery」小节。
@@ -283,6 +283,7 @@ C:\aistudio
 - `CanvasView.vue`（第 12 轮新增）：AI 无限画布，Konva 图层编辑，见「第 12 轮 · AI Canvas」小节。
 - `AstraView.vue`（第 12 轮新增）：GPT-6.3 Astra 多模态理解体验页，见「第 12 轮 · Astra」小节。
 - `MultimodalView.vue`（第 12 轮新增）：多模态体验中心（图片/视频/音频理解 + 时间轴字幕），见「第 12 轮 · Multimodal Lab」小节。
+- `DirectorView.vue`（第 12 轮新增）：AI 导演工作站（分镜/故事板/时间轴/场景/角色/镜头运动），见「第 12 轮 · AI Director」小节。
 
 **工作台三栏**
 - 左：功能模式（自由创作 / Agent 分镜）→ `ModelPicker` → `DynamicParamForm`（完全由 capabilities 渲染）→ 参考图槽。
@@ -478,6 +479,13 @@ C:\aistudio
     - 文件：`data/multimodalDefs.ts`（演示字幕 + 图片/视频/音频三套 DemoAnalysis 均标「演示/未接入」）、`stores/multimodal.ts`（文件列表 + 字幕 + 分析结果 + connected=false）、`components/multimodal/AudioWaveform.vue`（真实解码绘制波形，失败回退模拟波形）、`components/multimodal/MediaTimeline.vue`（时间刻度 + 字幕色块轨道 + 播放头 + 字幕列表可编辑/增删）、`views/MultimodalView.vue`（左上传+文件列表 / 中播放器+底部时间轴 / 右 AI 分析结果）。
     - 视图接入：`ui.view` 九视图 → 十视图（加 `'multimodal'` + `goMultimodal()`）；`App.vue` 加 MultimodalView 异步组件；TopBar 加「Lab」按钮；首页 StudioEntries 加第 8 个「Multimodal Lab」入口卡片（网格改 `2xl:grid-cols-8`）。
     - 验收：图片上传（blob 预览 + 摘要/对象识别/场景演示分析）、视频上传（5 秒播放器 + 时间轴 + 3 条演示字幕 + 镜头识别/视频摘要）、字幕编辑（改文本即时生效）、音频上传（波形 canvas + 语音转录分析）、390×844 无横向溢出全部实测通过；`npm run typecheck` + `npm run build` 通过。demo 积分不变（纯前端，不扣分）。
+16. **第 12 轮 · AI Director（纯前端 + 复用 /api/agent/plan，后端零改动，任务状态机不动）**：
+    - 定位：升级现有 Agent 分镜为专业 AI 导演工作站。输入创意（如「制作一个30秒的高端汽车宣传片」）→ 展示创意分析 / 故事大纲 / 场景设计 / 镜头拆解 / 分镜画面 / 镜头运动 / 镜头时长 / 旁白 / 背景音乐建议 / 视频生成计划十项。
+    - **诚实边界（核心）**：「镜头拆解 / 分镜画面 / 镜头时长」由后端 `/api/agent/plan` 真实生成（保留现有能力，规则版 shotLabel 返回 title/prompt/duration=5/ratio）；「创意分析 / 故事大纲 / 场景 / 角色 / 镜头运动 / 旁白 / 背景音乐 / 生成计划」后端暂未返回，由前端组织成**可编辑的演示编排**，UI 统一标「演示编排」黄色徽章，绝不伪装 AI 生成。
+    - 技术：零新依赖（复用 lucide 图标 + Tailwind），DirectorView 独立 chunk。
+    - 文件：`data/directorDefs.ts`（SceneItem/CharacterItem/DirectorShot/DirectorMeta 类型 + 11 个镜头运动参考 CAMERA_MOVEMENTS + PANEL_TONES 色板 + buildDirectorDemo 基于后端 shots 生成演示编排 + buildEmptyDemo）、`stores/director.ts`（brief/params/shots/meta/scenes/characters/loading/source + runPlan 调 api.plan 真实分镜 + loadDemo/clearAll + 镜头/元数据/场景/角色增删改排序，localStorage['ai-studio-director']）、`components/director/`（DirectorNotes 创意分析/大纲/音乐/生成计划四卡片、StoryboardGrid 故事板网格+选中镜头 Prompt Editor+Camera Movement 选择+旁白、ShotListPanel 镜头清单含时长/镜头运动/旁白/增删排序、TimelinePanel 按 duration 比例色块+刻度、ReferencePanel 场景管理+角色参考）、`views/DirectorView.vue`（TopBar + 创意输入/参数/示例 chips + 空态 + DirectorNotes 顶部 + 左场景角色/中故事板/右镜头清单时间轴三栏）。
+    - 视图接入：`ui.view` 十视图 → 十一视图（加 `'director'` + `goDirector()`）；`App.vue` 加 DirectorView 异步组件；TopBar 加 Clapperboard 图标「Director」按钮；首页 StudioEntries 加第 9 个「AI Director」入口卡片（网格 `2xl:grid-cols-8` 改 `2xl:grid-cols-5`，因入口增至 9 个）。
+    - 验收：页面结构（标题/创意输入/空态/示例/参数/演示编排标注）、真实 AI 分镜（点「体验汽车宣传片示例」→ 后端返回 4 镜头 title「建立场景/主体特写/动作推进/情绪转折」+ 模型名 + 时长 5s，S1-S4 卡片）、十项展示全部出现（真实 AI 分镜徽章 + 导演编排为演示徽章 + Storyboard/Shot List/Timeline/Scene Manager/Character Reference/镜头运动/创意分析/故事大纲/背景音乐/生成计划）、选中镜头编辑（S2 选中 + 镜头运动 static→orbit 生效）、旁白编辑即时生效、添加镜头（4→5）/删除镜头（5→4 重排）、场景添加（2→3）/角色添加（1→2）、390×844 无横向溢出全部实测通过；`npm run typecheck` + `npm run build` 通过（DirectorView chunk 28.17 kB / gzip 10.27 kB）。demo 积分不变（纯前端组织 + 复用现有 plan 接口，不扣分）。
 
 ---
 

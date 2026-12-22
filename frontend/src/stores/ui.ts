@@ -18,8 +18,8 @@ export const useUiStore = defineStore('ui', () => {
   const paletteOpen = ref(false)
   // 成就墙（我的创作）：顶栏头像菜单、命令面板共用
   const achievementsOpen = ref(false)
-  // 顶层视图：首页 / 工作台 / 管理后台 / Agent Studio / 作品画廊 / 3D 模型工坊 / AI 画布 / Astra 体验 / 多模态实验室
-  const view = ref<'home' | 'workbench' | 'admin' | 'agent' | 'gallery' | 'modelstudio' | 'canvas' | 'astra' | 'multimodal'>('home')
+  // 顶层视图：首页 / 工作台 / 管理后台 / Agent Studio / 作品画廊 / 3D 模型工坊 / AI 画布 / Astra 体验 / 多模态实验室 / AI 导演工作站
+  const view = ref<'home' | 'workbench' | 'admin' | 'agent' | 'gallery' | 'modelstudio' | 'canvas' | 'astra' | 'multimodal' | 'director'>('home')
   // 站点公开配置（后台可改）：公告、是否开放注册、注册赠送积分
   const site = ref<PublicSettings | null>(null)
   const siteName = computed(() => site.value?.site_name || 'AI Studio Workbench')
@@ -101,6 +101,10 @@ export const useUiStore = defineStore('ui', () => {
     },
     goMultimodal: () => {
       view.value = 'multimodal'
+      loadSite()
+    },
+    goDirector: () => {
+      view.value = 'director'
       loadSite()
     },
     ok: (t: string, m?: string) => push('ok', t, m),

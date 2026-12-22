@@ -5,6 +5,7 @@ import {
   Bot,
   Box,
   ChevronDown,
+  Clapperboard,
   Coins,
   Command,
   Database,
@@ -231,6 +232,14 @@ async function logout() {
         @click="ui.goMultimodal()"
       >
         <Layers class="w-3.5 h-3.5" />Lab
+      </button>
+      <button
+        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
+        :class="ui.view === 'director' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
+        title="AI Director：专业 AI 导演工作站（分镜 / 故事板 / 时间轴 / 场景角色）"
+        @click="ui.goDirector()"
+      >
+        <Clapperboard class="w-3.5 h-3.5" />Director
       </button>
     </div>
 
