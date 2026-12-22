@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   FileText,
   Image as ImageIcon,
   Play,
   Search,
+  Shuffle,
   Sparkles,
+  Star,
   Video,
   Wand2,
   X,
@@ -23,6 +25,35 @@ const groups = buildTagGroups()
 const active = ref<Record<string, string[]>>({ scene: [], kind: [], style: [], ratio: [] })
 const keyword = ref('')
 
+/** 收藏（存在本机浏览器） */
+const FAV_KEY = 'ai-studio-fav-examples'
+const favs = ref<string[]>(loadFavs())
+const onlyFav = ref(false)
+
+function loadFavs(): string[] {
+  try {
+    const raw = localStorage.getItem(FAV_KEY)
+    const arr = raw ? JSON.parse(raw) : []
+    return Array.isArray(arr) ? arr.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function isFav(id: string) {
+  return favs.value.includes(id)
+}
+
+function toggleFav(id: string) {
+  favs.value = isFav(id) ? favs.value.filter((x) => x !== id) : [...favs.value, id]
+  try {
+    localStorage.setItem(FAV_KEY, JSON.stringify(favs.value))
+  } catch {
+    /* 隐私模式下可能写入失败，忽略 */
+  }
+  if (onlyFav.value && isFav(id) === false && favs.value.length === 0) onlyFav.value = false
+}
+
 /** 打开时把外部传进来的场景 id 落到「场景」组上 */
 watch(
   () => [props.open, props.scene] as const,
@@ -31,9 +62,18 @@ watch(
     const s = SCENARIOS.find((x) => x.id === scene)
     active.value = { scene: s ? [s.name] : [], kind: [], style: [], ratio: [] }
     keyword.value = ''
+    onlyFav.value = false
+    favs.value = loadFavs()
   },
   { immediate: true },
 )
+
+function onKey(e: KeyboardEvent) {
+  if (props.open && e.key === 'Escape') emit('update:open', false)
+}
+
+onMounted(() => window.addEventListener('keydown', onKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
 const KIND_ICON: Record<TaskType, unknown> = { image: ImageIcon, video: Video, doc: FileText }
 const KIND_CLS: Record<TaskType, string> = {
@@ -73,6 +113,7 @@ const activeCount = computed(() =>
 const filtered = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
   return EXAMPLES.filter((e) => {
+    if (onlyFav.value && !favs.value.includes(e.id)) return false
     for (const g of groups) {
       const sel = active.value[g.key] ?? []
       if (sel.length && !sel.some((t) => matchTag(g.key, e, t))) return false
@@ -88,10 +129,18 @@ const filtered = computed(() => {
 function reset() {
   active.value = { scene: [], kind: [], style: [], ratio: [] }
   keyword.value = ''
+  onlyFav.value = false
 }
 
 function use(e: ExampleItem) {
   emit('apply', e)
+}
+
+/** 手气不错：从当前筛选结果里随机套用一个 */
+function lucky() {
+  const pool = filtered.value.length ? filtered.value : EXAMPLES
+  const pick = pool[Math.floor(Math.random() * pool.length)]
+  if (pick) use(pick)
 }
 </script>
 
@@ -116,7 +165,28 @@ function use(e: ExampleItem) {
           </div>
 
           <div class="ml-auto flex items-center gap-2">
-            <label class="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line bg-ink-850/80 w-[190px]">
+            <button
+              class="h-8 px-2.5 rounded-lg border text-[12px] flex items-center gap-1.5 transition-colors"
+              :class="
+                onlyFav
+                  ? 'border-warn/60 bg-warn/15 text-warn'
+                  : 'border-line bg-ink-850/80 text-muted hover:text-warn hover:border-warn/40'
+              "
+              :title="onlyFav ? '点击看全部示例' : '只看我收藏的示例'"
+              @click="onlyFav = !onlyFav"
+            >
+              <Star class="w-3.5 h-3.5" :fill="onlyFav ? 'currentColor' : 'none'" />
+              收藏
+              <span class="text-[11px] tabular-nums opacity-80">{{ favs.length }}</span>
+            </button>
+            <button
+              class="h-8 px-2.5 rounded-lg border border-aqua/35 bg-aqua/10 text-aqua text-[12px] hover:bg-aqua/20 transition-colors flex items-center gap-1.5"
+              title="从当前筛选结果里随机挑一个套用"
+              @click="lucky"
+            >
+              <Shuffle class="w-3.5 h-3.5" />手气不错
+            </button>
+            <label class="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-line bg-ink-850/80 w-[170px]">
               <Search class="w-3.5 h-3.5 text-faint shrink-0" />
               <input
                 v-model="keyword"
@@ -124,7 +194,7 @@ function use(e: ExampleItem) {
                 class="w-full bg-transparent outline-none text-[12px] placeholder:text-faint"
               />
             </label>
-            <button class="btn-icon" title="关闭" @click="emit('update:open', false)">
+            <button class="btn-icon" title="关闭（Esc）" @click="emit('update:open', false)">
               <X class="w-4 h-4" />
             </button>
           </div>
@@ -166,11 +236,14 @@ function use(e: ExampleItem) {
         <!-- 结果网格 -->
         <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4">
           <div v-if="filtered.length" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
-            <button
+            <div
               v-for="e in filtered"
               :key="e.id"
-              class="group relative text-left rounded-xl border border-line/80 bg-ink-800/60 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/60 hover:shadow-[0_16px_40px_-22px_rgba(124,92,255,.95)]"
+              role="button"
+              tabindex="0"
+              class="group relative text-left cursor-pointer rounded-xl border border-line/80 bg-ink-800/60 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/60 hover:shadow-[0_16px_40px_-22px_rgba(124,92,255,.95)] focus:outline-none focus:border-brand/70"
               @click="use(e)"
+              @keydown.enter="use(e)"
             >
               <!-- 预览：图像/视频用真实图，文档用 HTML 小样卡 -->
               <div class="relative aspect-[4/3] overflow-hidden">
@@ -215,10 +288,24 @@ function use(e: ExampleItem) {
                 </span>
                 <span
                   v-if="e.template.ratio"
-                  class="absolute top-2 right-2 text-[9.5px] text-txt/80 bg-black/45 border border-white/10 rounded px-1.5 h-[18px] leading-[16px]"
+                  class="absolute bottom-2 left-2 text-[9.5px] text-txt/80 bg-black/50 border border-white/10 rounded px-1.5 h-[18px] leading-[16px]"
                 >
                   {{ e.template.ratio }}
                 </span>
+
+                <!-- 收藏 -->
+                <button
+                  class="absolute top-2 right-2 z-10 w-6 h-6 rounded-full grid place-items-center border transition-all"
+                  :class="
+                    isFav(e.id)
+                      ? 'bg-warn/20 border-warn/60 text-warn'
+                      : 'bg-black/45 border-white/15 text-white/70 hover:text-warn hover:border-warn/50'
+                  "
+                  :title="isFav(e.id) ? '取消收藏' : '收藏这个示例'"
+                  @click.stop="toggleFav(e.id)"
+                >
+                  <Star class="w-3.5 h-3.5" :fill="isFav(e.id) ? 'currentColor' : 'none'" />
+                </button>
                 <span
                   v-if="e.kind === 'video'"
                   class="absolute inset-0 grid place-items-center pointer-events-none"
@@ -243,7 +330,7 @@ function use(e: ExampleItem) {
                   <span v-for="t in e.template.tags ?? []" :key="t" class="text-[9.5px] text-faint">#{{ t }}</span>
                 </div>
               </div>
-            </button>
+            </div>
           </div>
 
           <div v-else class="h-full min-h-[240px] flex flex-col items-center justify-center gap-2 text-center">
@@ -255,11 +342,16 @@ function use(e: ExampleItem) {
         <!-- 底部 -->
         <div class="px-5 py-2.5 border-t border-line/70 flex items-center gap-3 text-[10.5px] text-faint shrink-0">
           <span>共 {{ filtered.length }} / {{ EXAMPLES.length }} 个示例</span>
+          <span v-if="onlyFav" class="text-warn">只看收藏（{{ favs.length }}）</span>
           <span v-if="activeCount" class="text-brand-soft">{{ activeCount }} 个标签生效中</span>
-          <button v-if="activeCount" class="ml-auto underline decoration-dotted hover:text-muted" @click="reset">
+          <button
+            v-if="activeCount || onlyFav || keyword"
+            class="ml-auto underline decoration-dotted hover:text-muted"
+            @click="reset"
+          >
             清空筛选
           </button>
-          <span v-else class="ml-auto">套用后会自动切模型，未配 Key 时回落到本地模拟引擎</span>
+          <span v-else class="ml-auto">点卡片右上角 ☆ 可收藏 · 套用后自动切模型，未配 Key 时回落本地模拟引擎</span>
         </div>
       </div>
     </div>

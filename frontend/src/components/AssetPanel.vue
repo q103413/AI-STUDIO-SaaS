@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { FileText, ImagePlus, Layers, Trash2, Upload } from 'lucide-vue-next'
+import { FileText, ImagePlus, Layers, Maximize2, Search, Trash2, Upload, X } from 'lucide-vue-next'
 import type { Asset } from '@/types'
 
 const props = defineProps<{ assets: Asset[]; loading: boolean }>()
@@ -8,11 +8,13 @@ const emit = defineEmits<{
   (e: 'upload', files: File[]): void
   (e: 'delete', id: string): void
   (e: 'useRef', url: string): void
+  (e: 'preview', asset: Asset): void
 }>()
 
 const tab = ref<'all' | 'output' | 'ref'>('all')
 const fileInput = ref<HTMLInputElement | null>(null)
 const dragging = ref(false)
+const q = ref('')
 
 const TABS: { key: 'all' | 'output' | 'ref'; label: string }[] = [
   { key: 'all', label: '全部' },
@@ -21,8 +23,13 @@ const TABS: { key: 'all' | 'output' | 'ref'; label: string }[] = [
 ]
 
 const list = computed(() => {
-  if (tab.value === 'all') return props.assets
-  return props.assets.filter((a) => a.tag === tab.value)
+  let arr = props.assets
+  if (tab.value !== 'all') arr = arr.filter((a) => a.tag === tab.value)
+  const kw = q.value.trim().toLowerCase()
+  if (kw) {
+    arr = arr.filter((a) => `${a.asset_type} ${a.tag} ${a.url} ${docName(a)}`.toLowerCase().includes(kw))
+  }
+  return arr
 })
 
 function isDoc(a: Asset) {
@@ -80,6 +87,20 @@ function dragStart(e: DragEvent, a: Asset) {
           {{ t.label }}
         </button>
       </div>
+
+      <label
+        class="mt-2 flex items-center gap-1.5 h-7 px-2 rounded-lg border border-line/80 bg-ink-850/70 focus-within:border-brand/50 transition-colors"
+      >
+        <Search class="w-3 h-3 text-faint shrink-0" />
+        <input
+          v-model="q"
+          placeholder="搜素材名 / 类型"
+          class="w-full bg-transparent outline-none text-[11px] text-txt placeholder:text-faint"
+        />
+        <button v-if="q" class="text-faint hover:text-txt" title="清空" @click="q = ''">
+          <X class="w-3 h-3" />
+        </button>
+      </label>
     </div>
 
     <div
@@ -103,12 +124,20 @@ function dragStart(e: DragEvent, a: Asset) {
           <!-- 文档资产 -->
           <div
             v-if="isDoc(a)"
-            class="w-full aspect-square flex flex-col items-center justify-center gap-1 px-2 text-center bg-gradient-to-br from-ok/12 via-ink-800 to-ink-850"
+            class="w-full aspect-square flex flex-col items-center justify-center gap-1 px-2 text-center bg-gradient-to-br from-ok/10 via-ink-800 to-ink-850"
           >
             <FileText class="w-6 h-6 text-ok/80" />
             <span class="text-[10px] text-muted leading-tight line-clamp-2 break-all">{{ docName(a) }}</span>
           </div>
-          <img v-else :src="a.thumb_url || a.url" class="w-full aspect-square object-cover" loading="lazy" alt="" />
+          <img
+            v-else
+            :src="a.thumb_url || a.url"
+            class="w-full aspect-square object-cover cursor-zoom-in"
+            loading="lazy"
+            alt=""
+            title="点击预览大图"
+            @click="emit('preview', a)"
+          />
           <div class="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center gap-1">
             <a
               v-if="isDoc(a)"
@@ -118,10 +147,18 @@ function dragStart(e: DragEvent, a: Asset) {
             >
               打开文档
             </a>
-            <button v-else class="text-[10px] px-2 py-0.5 rounded bg-white/15 hover:bg-white/25" @click="emit('useRef', a.url)">
-              设为参考
-            </button>
-            <button class="text-[10px] px-2 py-0.5 rounded bg-black/40 hover:text-bad" @click="emit('delete', a.id)">
+            <template v-else>
+              <button
+                class="text-[10px] px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 flex items-center gap-1"
+                @click="emit('preview', a)"
+              >
+                <Maximize2 class="w-3 h-3" />看大图
+              </button>
+              <button class="text-[10px] px-2 py-0.5 rounded bg-white/15 hover:bg-white/25" @click="emit('useRef', a.url)">
+                设为参考
+              </button>
+            </template>
+            <button class="text-[10px] px-2 py-0.5 rounded bg-black/40 hover:text-bad" title="删除" @click="emit('delete', a.id)">
               <Trash2 class="w-3 h-3" />
             </button>
           </div>
@@ -137,7 +174,7 @@ function dragStart(e: DragEvent, a: Asset) {
         :class="dragging ? 'border-brand bg-brand/10' : 'border-line2'"
       >
         <ImagePlus class="w-6 h-6 text-faint" />
-        <p class="text-[11px] text-faint">还没有素材</p>
+        <p class="text-[11px] text-faint">{{ q ? '没有匹配的素材' : '还没有素材' }}</p>
         <button class="text-[11px] text-brand-soft hover:underline" @click="pick">上传角色 / 场景参考图</button>
       </div>
       <input ref="fileInput" type="file" accept="image/*" multiple class="hidden" @change="onChange" />

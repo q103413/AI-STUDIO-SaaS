@@ -28,9 +28,13 @@ export default {
         glow: '0 0 0 1px rgba(124,92,255,.35), 0 18px 50px -18px rgba(124,92,255,.55)',
         card: '0 1px 0 0 rgba(255,255,255,.04) inset, 0 18px 40px -28px rgba(0,0,0,.9)',
         lift: '0 24px 60px -30px rgba(0,0,0,.95)',
+        'glow-aqua': '0 0 0 1px rgba(34,211,238,.35), 0 18px 50px -18px rgba(34,211,238,.5)',
+        'glow-warn': '0 0 0 1px rgba(251,191,36,.4), 0 18px 50px -18px rgba(251,191,36,.55)',
       },
       backgroundImage: {
         'brand-grad': 'linear-gradient(135deg, #7C5CFF 0%, #22D3EE 100%)',
+        'brand-grad-x': 'linear-gradient(90deg, #7C5CFF 0%, #B06BFF 35%, #22D3EE 70%, #7C5CFF 100%)',
+        'warn-grad': 'linear-gradient(135deg, #FBBF24 0%, #F59E0B 55%, #FB923C 100%)',
         'panel-grad': 'linear-gradient(180deg, rgba(255,255,255,.035) 0%, rgba(255,255,255,0) 55%)',
         grid: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,.06) 1px, transparent 0)',
       },
@@ -43,6 +47,13 @@ export default {
         scan: 'scan 2.4s linear infinite',
         drift: 'drift 18s ease-in-out infinite',
         sheen: 'sheen 3.2s ease-in-out infinite',
+        float: 'float 6s ease-in-out infinite',
+        'float-slow': 'floatSlow 12s ease-in-out infinite',
+        'spin-slow': 'spinSlow 18s linear infinite',
+        'gradient-x': 'gradientX 6s ease infinite',
+        'pulse-soft': 'pulseSoft 3.2s ease-in-out infinite',
+        'toast-bar': 'toastBar 4.2s linear forwards',
+        beam: 'beam 6.5s ease-in-out infinite',
       },
       keyframes: {
         fadeUp: {
@@ -76,6 +87,34 @@ export default {
         sheen: {
           '0%': { transform: 'translateX(-140%) skewX(-18deg)' },
           '60%, 100%': { transform: 'translateX(240%) skewX(-18deg)' },
+        },
+        float: {
+          '0%, 100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-6px)' },
+        },
+        floatSlow: {
+          '0%, 100%': { transform: 'translate3d(0,0,0) scale(1)' },
+          '50%': { transform: 'translate3d(0,-14px,0) scale(1.04)' },
+        },
+        spinSlow: {
+          to: { transform: 'rotate(360deg)' },
+        },
+        gradientX: {
+          '0%, 100%': { backgroundPosition: '0% 50%' },
+          '50%': { backgroundPosition: '100% 50%' },
+        },
+        pulseSoft: {
+          '0%, 100%': { opacity: '1' },
+          '50%': { opacity: '.6' },
+        },
+        toastBar: {
+          '0%': { width: '100%' },
+          '100%': { width: '0%' },
+        },
+        beam: {
+          '0%': { transform: 'translateX(-60%) skewX(-18deg)', opacity: '0' },
+          '15%': { opacity: '1' },
+          '55%, 100%': { transform: 'translateX(360%) skewX(-18deg)', opacity: '0' },
         },
       },
     },

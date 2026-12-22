@@ -10,6 +10,7 @@ import {
   FileText,
   Film,
   ImageIcon,
+  Maximize2,
   RotateCcw,
   ShieldAlert,
   Timer,
@@ -24,6 +25,7 @@ const emit = defineEmits<{
   (e: 'cancel', id: string): void
   (e: 'retry', id: string): void
   (e: 'useRef', url: string): void
+  (e: 'preview', job: Job): void
 }>()
 
 const ui = useUiStore()
@@ -218,7 +220,15 @@ function cancel() {
           playsinline
           preload="metadata"
         />
-        <img v-else :src="job.result_url" class="max-w-full max-h-full object-contain" alt="生成结果" loading="lazy" />
+        <img
+          v-else
+          :src="job.result_url"
+          class="max-w-full max-h-full object-contain cursor-zoom-in"
+          alt="生成结果"
+          loading="lazy"
+          title="点击查看大图"
+          @click="emit('preview', props.job)"
+        />
       </template>
 
       <!-- 进行中 -->
@@ -271,6 +281,9 @@ function cancel() {
         v-if="isDone && job.result_url && !isDoc"
         class="absolute inset-x-0 bottom-0 p-2 flex items-center gap-1 bg-gradient-to-t from-black/85 to-transparent opacity-0 hover:opacity-100 transition-opacity"
       >
+        <button class="btn-ghost h-7 px-2 text-[11px]" title="放大查看" @click="emit('preview', props.job)">
+          <Maximize2 class="w-3 h-3" />大图
+        </button>
         <button class="btn-ghost h-7 px-2 text-[11px]" @click="emit('useRef', job.result_url!)">
           <ImageIcon class="w-3 h-3" />用作参考
         </button>

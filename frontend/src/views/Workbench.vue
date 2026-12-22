@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
+  ArrowUpDown,
+  ChevronUp,
   FileText,
   Image as ImageIcon,
   Layers,
   Loader2,
   Megaphone,
+  Search,
   Sparkles,
   Video as VideoIcon,
   Wand2,
@@ -19,19 +22,23 @@ import PromptComposer from '@/components/PromptComposer.vue'
 import ScenarioGallery from '@/components/ScenarioGallery.vue'
 import ScenarioHero from '@/components/ScenarioHero.vue'
 import ExampleLibrary from '@/components/ExampleLibrary.vue'
+import CommandPalette from '@/components/CommandPalette.vue'
+import Lightbox from '@/components/Lightbox.vue'
 import JobCard from '@/components/JobCard.vue'
 import AssetPanel from '@/components/AssetPanel.vue'
 import StoryboardPanel from '@/components/StoryboardPanel.vue'
 import { useWorkbenchStore } from '@/stores/workbench'
 import { useSseStore } from '@/stores/sse'
 import { useUiStore } from '@/stores/ui'
+import { useAuthStore } from '@/stores/auth'
 import { ApiError } from '@/api'
-import { SCENARIOS, type ExampleItem, type Scenario, type ScenarioTemplate } from '@/data/scenarios'
-import type { Shot, TaskType } from '@/types'
+import { EXAMPLES, SCENARIOS, type ExampleItem, type Scenario, type ScenarioTemplate } from '@/data/scenarios'
+import type { Asset, Job, LightboxItem, Shot, TaskType } from '@/types'
 
 const store = useWorkbenchStore()
 const sse = useSseStore()
 const ui = useUiStore()
+const auth = useAuthStore()
 
 const params = reactive<Record<string, unknown>>({})
 const refImages = ref<string[]>([])
@@ -217,6 +224,187 @@ const filters: { key: 'all' | 'image' | 'video' | 'doc'; label: string }[] = [
   { key: 'doc', label: '文档' },
 ]
 
+/* ---------- 画布：关键词搜索 / 排序 / 滚动 ---------- */
+const jobQuery = ref('')
+const sortAsc = ref(false)
+const showTop = ref(false)
+const canvasEl = ref<HTMLElement | null>(null)
+
+const visibleJobs = computed(() => {
+  const kw = jobQuery.value.trim().toLowerCase()
+  let list = store.filteredJobs
+  if (kw) {
+    list = list.filter((j) =>
+      `${j.prompt} ${j.model_name ?? ''} ${j.model_id} ${j.status} ${j.task_type}`.toLowerCase().includes(kw),
+    )
+  }
+  return [...list].sort((a, b) => {
+    const ta = new Date(a.created_at).getTime()
+    const tb = new Date(b.created_at).getTime()
+    return sortAsc.value ? ta - tb : tb - ta
+  })
+})
+
+function onCanvasScroll(e: Event) {
+  showTop.value = (e.target as HTMLElement).scrollTop > 320
+}
+
+function scrollCanvasTop() {
+  canvasEl.value?.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+/* ---------- 任务状态变化 → 实时提醒（不用盯着画布） ---------- */
+const prevStatus = new Map<string, string>()
+
+function shortText(s: string | undefined, max = 44) {
+  const t = (s ?? '').replace(/\s+/g, ' ').trim()
+  return t.length > max ? `${t.slice(0, max)}…` : t
+}
+
+watch(
+  () => store.jobs.map((j) => `${j.id}:${j.status}`).join('|'),
+  () => {
+    for (const j of store.jobs) {
+      const prev = prevStatus.get(j.id)
+      if (prev && prev !== j.status) {
+        const wasActive = prev === 'queued' || prev === 'running' || prev === 'canceling'
+        if (wasActive && j.status === 'succeeded') {
+          const label = j.task_type === 'doc' ? '文档已生成' : j.task_type === 'video' ? '视频已生成' : '图片已生成'
+          ui.ok(label, `${j.model_name ?? j.model_id} · ${shortText(j.prompt)}`)
+        } else if (wasActive && j.status === 'failed') {
+          ui.err('生成失败', shortText(j.error_msg || j.prompt, 70))
+        } else if (prev === 'canceling' && j.status === 'canceled') {
+          ui.info('已取消生成', shortText(j.prompt))
+        }
+      }
+    }
+    prevStatus.clear()
+    for (const j of store.jobs) prevStatus.set(j.id, j.status)
+  },
+)
+
+/* ---------- 大图灯箱：任务结果 / 资产库共用 ---------- */
+const lightboxOpen = ref(false)
+const lightboxIndex = ref(0)
+const lightboxItems = ref<LightboxItem[]>([])
+
+function mediaTypeOf(url: string): 'image' | 'video' {
+  return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url) ? 'video' : 'image'
+}
+
+function onJobPreview(job: Job) {
+  const items: LightboxItem[] = store.jobs
+    .filter((j) => j.status === 'succeeded' && j.result_url && j.task_type !== 'doc')
+    .map((j) => ({
+      id: j.id,
+      url: j.result_url as string,
+      type: j.task_type === 'video' ? ('video' as const) : ('image' as const),
+      title: `${j.model_name ?? j.model_id} · ${j.task_type === 'video' ? '视频' : '图像'}`,
+      prompt: j.prompt,
+      poster: j.thumb_url,
+    }))
+  const idx = items.findIndex((x) => x.id === job.id)
+  if (idx < 0) return
+  lightboxItems.value = items
+  lightboxIndex.value = idx
+  lightboxOpen.value = true
+}
+
+function onAssetPreview(asset: Asset) {
+  const items: LightboxItem[] = store.assets
+    .filter((a) => !(a.asset_type === 'doc' || /\.(md|txt|docx?)$/i.test(a.url)))
+    .map((a) => ({
+      id: a.id,
+      url: a.url,
+      type: a.asset_type === 'video' ? ('video' as const) : mediaTypeOf(a.url),
+      title: a.tag === 'ref' ? '参考素材' : '生成结果',
+      poster: a.thumb_url,
+    }))
+  const idx = items.findIndex((x) => x.id === asset.id)
+  if (idx < 0) return
+  lightboxItems.value = items
+  lightboxIndex.value = idx
+  lightboxOpen.value = true
+}
+
+/* ---------- 命令面板（Ctrl+K） ---------- */
+function onPaletteScene(id: string) {
+  activeSceneId.value = id
+  const s = SCENARIOS.find((x) => x.id === id)
+  if (s) ui.info(`已切到「${s.name}」场景`, s.tagline)
+}
+
+function onPaletteModel(id: string) {
+  const m = store.models.find((x) => x.id === id)
+  if (!m) return
+  store.selectedModelId = id
+  ui.ok(
+    `已切换模型：${m.display_name}`,
+    m.provider_ready ? `每次 ${m.points_cost} 积分` : '该厂商 Key 未配置，提交会失败；可先选本地模拟引擎',
+  )
+}
+
+function onPaletteRandom() {
+  const e = EXAMPLES[Math.floor(Math.random() * EXAMPLES.length)]
+  const s = SCENARIOS.find((x) => x.id === e.scenarioId)
+  if (!s) return
+  void onApplyScenario({ scenario: s, template: e.template, kind: e.kind })
+}
+
+async function refreshAll() {
+  try {
+    await Promise.all([
+      store.loadHealth(),
+      store.loadModels(),
+      store.loadJobs(),
+      store.loadAssets(),
+      auth.refreshUser(),
+    ])
+    ui.ok('已同步最新状态')
+  } catch (e) {
+    ui.err('同步失败', (e as Error).message)
+  }
+}
+
+async function newProject() {
+  const title = window.prompt('新项目名称', `创作 ${store.projects.length + 1}`)
+  if (!title) return
+  try {
+    await store.createProject(title)
+    ui.ok('已创建项目', title)
+  } catch (e) {
+    ui.err('创建失败', (e as Error).message)
+  }
+}
+
+/* ---------- 全局快捷键 ---------- */
+function isTypingTarget(el: EventTarget | null) {
+  const t = el as HTMLElement | null
+  if (!t || !t.tagName) return false
+  return t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable
+}
+
+function onGlobalKey(e: KeyboardEvent) {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    ui.togglePalette()
+    return
+  }
+  if (
+    e.key === '/' &&
+    !isTypingTarget(e.target) &&
+    !lightboxOpen.value &&
+    !libraryOpen.value &&
+    !ui.paletteOpen
+  ) {
+    e.preventDefault()
+    composer.value?.focus()
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', onGlobalKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey))
+
 /* ---------- 场景模板套用 ---------- */
 async function onApplyScenario(p: { scenario: Scenario; template: ScenarioTemplate; kind: TaskType }) {
   activeSceneId.value = p.scenario.id
@@ -319,11 +507,11 @@ function onHeroOpenTemplates(id: string) {
       </aside>
 
       <!-- 中栏 -->
-      <main class="flex-1 min-w-0 flex flex-col">
+      <main class="flex-1 min-w-0 flex flex-col relative">
         <!-- 站点公告（后台「系统配置」里填写） -->
         <div
           v-if="ui.announcement && announceOpen"
-          class="mx-3 mt-3 shrink-0 flex items-start gap-2 rounded-xl border border-aqua/25 bg-aqua/10 px-3 py-2"
+          class="mx-3 mt-3 shrink-0 flex items-start gap-2 rounded-xl border border-aqua/25 bg-aqua/10 px-3 py-2 shine overflow-hidden"
         >
           <Megaphone class="w-3.5 h-3.5 mt-0.5 shrink-0 text-aqua" />
           <p class="text-[11.5px] text-muted leading-relaxed min-w-0">{{ ui.announcement }}</p>
@@ -382,15 +570,35 @@ function onHeroOpenTemplates(id: string) {
             </button>
           </div>
 
-          <div class="ml-auto flex items-center gap-2 text-[11px] text-faint">
+          <div class="ml-auto flex items-center gap-1.5 text-[11px] text-faint">
+            <label
+              class="hidden sm:flex items-center gap-1.5 h-7 px-2 rounded-lg border border-line/80 bg-ink-850/70 w-[172px] focus-within:border-brand/50 transition-colors"
+            >
+              <Search class="w-3.5 h-3.5 text-faint shrink-0" />
+              <input
+                v-model="jobQuery"
+                placeholder="搜提示词 / 模型"
+                class="w-full bg-transparent outline-none text-[11.5px] text-txt placeholder:text-faint"
+              />
+              <button v-if="jobQuery" class="text-faint hover:text-txt" title="清空" @click="jobQuery = ''">
+                <X class="w-3 h-3" />
+              </button>
+            </label>
             <button
-              class="md:hidden h-6 px-2 rounded-md border border-line bg-ink-800/70 text-muted flex items-center gap-1"
+              class="h-7 px-2 rounded-lg border border-line/80 bg-ink-850/70 hover:border-line2 hover:text-txt flex items-center gap-1 transition-colors"
+              :title="sortAsc ? '当前：最早优先，点击切到最新' : '当前：最新优先，点击切到最早'"
+              @click="sortAsc = !sortAsc"
+            >
+              <ArrowUpDown class="w-3 h-3" />{{ sortAsc ? '最早' : '最新' }}
+            </button>
+            <button
+              class="md:hidden h-7 px-2 rounded-lg border border-line bg-ink-800/70 text-muted flex items-center gap-1"
               @click="toggleDrawer('left')"
             >
               <Wand2 class="w-3 h-3" />模型
             </button>
             <button
-              class="xl:hidden h-6 px-2 rounded-md border border-line bg-ink-800/70 text-muted flex items-center gap-1"
+              class="xl:hidden h-7 px-2 rounded-lg border border-line bg-ink-800/70 text-muted flex items-center gap-1"
               @click="toggleDrawer('right')"
             >
               <ImageIcon class="w-3 h-3" />资产
@@ -399,20 +607,39 @@ function onHeroOpenTemplates(id: string) {
               <Loader2 class="w-3 h-3 animate-spin" />{{ store.counts.running }} 生成中
             </span>
             <span v-if="store.counts.queued" class="text-muted">{{ store.counts.queued }} 排队</span>
-            <span class="text-faint">共 {{ store.filteredJobs.length }} 条</span>
+            <span class="text-faint tabular-nums">
+              共 {{ visibleJobs.length }} 条<template v-if="jobQuery"> / {{ store.filteredJobs.length }}</template>
+            </span>
           </div>
         </div>
 
         <!-- 任务画布 -->
-        <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4">
+        <div ref="canvasEl" class="flex-1 min-h-0 overflow-y-auto px-5 py-4" @scroll.passive="onCanvasScroll">
           <div v-if="store.loading.jobs && !store.jobs.length" class="columns-1 lg:columns-2 2xl:columns-3 gap-4">
             <div v-for="i in 6" :key="i" class="mb-4 rounded-2xl h-64 skeleton" />
           </div>
 
-          <div v-else-if="store.filteredJobs.length" class="columns-1 lg:columns-2 2xl:columns-3 gap-4">
-            <div v-for="job in store.filteredJobs" :key="job.id" class="mb-4 break-inside-avoid">
-              <JobCard :job="job" @cancel="onCancel" @retry="onRetry" @use-ref="onUseRef" />
+          <div v-else-if="visibleJobs.length" class="columns-1 lg:columns-2 2xl:columns-3 gap-4">
+            <div v-for="job in visibleJobs" :key="job.id" class="mb-4 break-inside-avoid">
+              <JobCard
+                :job="job"
+                @cancel="onCancel"
+                @retry="onRetry"
+                @use-ref="onUseRef"
+                @preview="onJobPreview"
+              />
             </div>
+          </div>
+
+          <div
+            v-else-if="jobQuery && store.jobs.length"
+            class="h-full min-h-[280px] flex flex-col items-center justify-center gap-2.5 text-center"
+          >
+            <div class="w-12 h-12 rounded-2xl bg-ink-800 border border-line grid place-items-center">
+              <Search class="w-5 h-5 text-faint" />
+            </div>
+            <p class="text-[13px] text-muted">没有匹配「{{ jobQuery }}」的任务</p>
+            <button class="btn-ghost h-7 px-3 text-[11.5px]" @click="jobQuery = ''">清空搜索</button>
           </div>
 
           <div v-else class="h-full min-h-[320px] flex flex-col items-center justify-center gap-3 text-center">
@@ -421,12 +648,25 @@ function onHeroOpenTemplates(id: string) {
             </div>
             <div>
               <p class="text-sm text-txt">开始你的第一次生成</p>
-              <p class="text-[12px] text-faint mt-1">
+              <p class="text-[12px] text-faint mt-1 leading-relaxed">
                 上方「场景库」一键套用电商 / 萌宠 / 财经 / 音乐 / 漫剧模板；也可左侧选模型、中间写提示词，Ctrl + Enter 提交。
+              </p>
+              <p class="text-[11px] text-faint mt-2 flex items-center justify-center gap-1.5 flex-wrap">
+                按 <span class="kbd">Ctrl</span> + <span class="kbd">K</span> 打开命令面板 · 按 <span class="kbd">/</span> 聚焦输入框
               </p>
             </div>
           </div>
         </div>
+
+        <!-- 回到顶部 -->
+        <button
+          v-if="showTop"
+          class="absolute right-5 bottom-5 z-20 w-9 h-9 rounded-full border border-line2 bg-ink-800 text-muted hover:text-txt hover:border-brand/60 shadow-lift grid place-items-center animate-pop"
+          title="回到顶部"
+          @click="scrollCanvasTop"
+        >
+          <ChevronUp class="w-4 h-4" />
+        </button>
       </main>
 
       <!-- 右栏 -->
@@ -445,6 +685,7 @@ function onHeroOpenTemplates(id: string) {
           @upload="onUpload"
           @delete="onDeleteAsset"
           @use-ref="onUseRef"
+          @preview="onAssetPreview"
         />
       </aside>
     </div>
@@ -455,6 +696,25 @@ function onHeroOpenTemplates(id: string) {
       v-model:open="libraryOpen"
       :scene="libraryScene"
       @apply="onLibraryApply"
+    />
+
+    <!-- 命令面板：Ctrl + K -->
+    <CommandPalette
+      @scene="onPaletteScene"
+      @model="onPaletteModel"
+      @library="openLibrary"
+      @random="onPaletteRandom"
+      @focus-prompt="composer?.focus()"
+      @refresh="refreshAll"
+      @new-project="newProject"
+    />
+
+    <!-- 大图灯箱 -->
+    <Lightbox
+      v-model:open="lightboxOpen"
+      v-model:index="lightboxIndex"
+      :items="lightboxItems"
+      @use-ref="onUseRef"
     />
   </div>
 </template>

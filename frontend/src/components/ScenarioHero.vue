@@ -39,9 +39,14 @@ const KIND_META: Record<TaskType, { label: string; icon: unknown }> = {
         alt=""
         draggable="false"
       />
+      <!-- 光效：斜向光束 + 漂浮光点（纯装饰，不拦截点击） -->
+      <div class="hero-beam pointer-events-none" />
+      <div class="hero-spark pointer-events-none" style="left: 64%; top: 24%; animation-delay: 0s" />
+      <div class="hero-spark pointer-events-none" style="left: 80%; top: 62%; animation-delay: 1.5s" />
+      <div class="hero-spark pointer-events-none" style="left: 52%; top: 74%; animation-delay: 2.8s" />
     </div>
     <!-- 可读性遮罩：左侧压暗，右侧保留主体 -->
-    <div class="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/72 to-transparent pointer-events-none" />
+    <div class="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/70 to-transparent pointer-events-none" />
     <div class="absolute inset-0 bg-gradient-to-t from-ink-950/80 via-transparent to-transparent pointer-events-none" />
     <!-- 场景色氛围光 -->
     <div class="absolute inset-0 opacity-20 pointer-events-none bg-gradient-to-br" :class="scene.accent" />

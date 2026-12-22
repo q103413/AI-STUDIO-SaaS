@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   Activity,
   ChevronDown,
   Coins,
+  Command,
   Database,
   Film,
   LayoutDashboard,
@@ -38,6 +39,47 @@ const queueDepth = computed(() => store.health?.redis?.queue_depth ?? 0)
 const readyProviders = computed(() => store.providerStatus.filter((p) => p.ready && p.provider !== 'mock'))
 const balance = computed(() => auth.balance)
 const isAdmin = computed(() => auth.user?.role === 'admin')
+
+/* ---------- 积分数字滚动（充值 / 扣费后平滑变化） ---------- */
+const shownBalance = ref(auth.balance)
+let rafId = 0
+let settleTimer = 0
+watch(
+  () => auth.balance,
+  (to, from) => {
+    if (rafId) cancelAnimationFrame(rafId)
+    if (settleTimer) window.clearTimeout(settleTimer)
+    const start = from ?? to
+    const dur = 560
+    const t0 = performance.now()
+    const step = (now: number) => {
+      const p = Math.min(1, (now - t0) / dur)
+      const eased = 1 - Math.pow(1 - p, 3)
+      shownBalance.value = Math.round(start + (to - start) * eased)
+      if (p < 1) rafId = requestAnimationFrame(step)
+    }
+    rafId = requestAnimationFrame(step)
+    // 兜底：后台标签页 rAF 被暂停时，也保证最终显示正确数值
+    settleTimer = window.setTimeout(() => {
+      shownBalance.value = to
+    }, dur + 120)
+  },
+)
+const balancePulse = ref(false)
+watch(
+  () => auth.balance,
+  () => {
+    balancePulse.value = false
+    requestAnimationFrame(() => {
+      balancePulse.value = true
+      window.setTimeout(() => (balancePulse.value = false), 900)
+    })
+  },
+)
+onBeforeUnmount(() => {
+  if (rafId) cancelAnimationFrame(rafId)
+  if (settleTimer) window.clearTimeout(settleTimer)
+})
 
 // 顶栏带 backdrop-blur，会把溢出的绝对定位子节点裁掉；菜单改用 fixed + Teleport 到 body
 const menuStyle = ref<Record<string, string>>({})
@@ -112,12 +154,12 @@ async function logout() {
   <header class="relative z-20 flex items-center gap-3 px-4 md:px-5 h-16 border-b border-line/80 bg-ink-900/70 backdrop-blur-xl">
     <!-- 品牌 -->
     <div class="flex items-center gap-2.5 shrink-0">
-      <div class="w-9 h-9 rounded-xl bg-brand-grad grid place-items-center shadow-[0_10px_30px_-12px_rgba(124,92,255,.9)]">
-        <Sparkles class="w-[18px] h-[18px] text-white" />
+      <div class="relative w-9 h-9 rounded-xl bg-brand-grad grid place-items-center shadow-[0_10px_30px_-12px_rgba(124,92,255,.9)] logo-orbit">
+        <Sparkles class="w-[18px] h-[18px] text-white relative" />
       </div>
       <div class="leading-tight hidden md:block">
         <p class="text-[15px] font-semibold tracking-tight">
-          AI Studio <span class="text-faint font-normal">Workbench</span>
+          AI Studio <span class="text-grad font-normal">Workbench</span>
         </p>
         <p class="text-[11px] text-faint">图像 / 视频 / 文档生成 · 场景模板 · 多模型切换</p>
       </div>
@@ -141,57 +183,70 @@ async function logout() {
 
     <!-- 环境状态 -->
     <div class="ml-auto flex items-center gap-2">
-      <div class="hidden lg:flex items-center gap-1.5 px-2.5 h-8 rounded-lg bg-ink-850 border border-line/80">
+      <div class="hidden lg:flex items-center gap-1.5 px-2.5 h-8 rounded-lg bg-ink-850 border border-line/80 shrink-0 whitespace-nowrap">
         <Database class="w-3.5 h-3.5" :class="mysqlOk ? 'text-ok' : 'text-bad'" />
         <span class="text-[11px] text-muted">MySQL</span>
       </div>
-      <div class="hidden lg:flex items-center gap-1.5 px-2.5 h-8 rounded-lg bg-ink-850 border border-line/80">
+      <div class="hidden xl:flex items-center gap-1.5 px-2.5 h-8 rounded-lg bg-ink-850 border border-line/80 shrink-0 whitespace-nowrap">
         <Server class="w-3.5 h-3.5" :class="redisOk ? 'text-ok' : 'text-bad'" />
         <span class="text-[11px] text-muted">Redis</span>
         <span v-if="queueDepth" class="text-[10px] text-aqua">+{{ queueDepth }}</span>
       </div>
-      <div class="hidden xl:flex items-center gap-1.5 px-2.5 h-8 rounded-lg bg-ink-850 border border-line/80">
+      <div class="hidden 2xl:flex items-center gap-1.5 px-2.5 h-8 rounded-lg bg-ink-850 border border-line/80 shrink-0 whitespace-nowrap">
         <Film class="w-3.5 h-3.5" :class="ffmpegOk ? 'text-ok' : 'text-bad'" />
         <span class="text-[11px] text-muted">FFmpeg</span>
       </div>
 
       <div
-        class="flex items-center gap-1.5 px-2 md:px-2.5 h-8 rounded-lg border"
+        class="flex items-center gap-1.5 px-2 md:px-2.5 h-8 rounded-lg border shrink-0 whitespace-nowrap"
         :class="sse.connected ? 'bg-ok/10 border-ok/30 text-ok' : 'bg-warn/10 border-warn/30 text-warn'"
         :title="sse.connected ? '实时通道已连接' : '实时通道重连中'"
       >
         <component :is="sse.connected ? Wifi : WifiOff" class="w-3.5 h-3.5" />
-        <span class="text-[11px] hidden md:inline">{{ sse.connected ? '实时通道已连接' : '重连中…' }}</span>
+        <span class="text-[11px] hidden xl:inline">{{ sse.connected ? '实时通道已连接' : '重连中…' }}</span>
       </div>
 
       <div
         v-if="readyProviders.length"
-        class="hidden md:flex items-center gap-1 px-2.5 h-8 rounded-lg bg-brand/10 border border-brand/30 text-brand-soft"
+        class="hidden xl:flex items-center gap-1 px-2.5 h-8 rounded-lg bg-brand/10 border border-brand/30 text-brand-soft shrink-0 whitespace-nowrap"
         :title="readyProviders.map((p) => p.detail).join('\n')"
       >
         <Activity class="w-3.5 h-3.5" />
         <span class="text-[11px]">{{ readyProviders.length }} 个厂商已就绪</span>
       </div>
 
-      <button class="btn-ghost h-9 px-2.5" title="刷新" @click="refresh">
+      <button
+        class="hidden md:flex items-center gap-2 h-9 pl-2.5 pr-2 rounded-xl border border-line/80 bg-ink-850 text-muted hover:text-txt hover:border-brand/50 transition-colors shrink-0 whitespace-nowrap"
+        title="命令面板：切换场景 / 模型、套用示例、刷新"
+        @click="ui.togglePalette()"
+      >
+        <Command class="w-3.5 h-3.5" />
+        <span class="text-[12px] hidden 2xl:inline">命令面板</span>
+        <span class="flex items-center gap-0.5 ml-0.5">
+          <span class="kbd">Ctrl</span><span class="kbd">K</span>
+        </span>
+      </button>
+
+      <button class="btn-ghost h-9 px-2.5 shrink-0" title="刷新" @click="refresh">
         <RefreshCw class="w-4 h-4" :class="refreshing ? 'animate-spin' : ''" />
       </button>
 
       <!-- 积分 + 用户 -->
-      <div class="h-8 w-px bg-line/80 mx-0.5 hidden sm:block" />
+      <div class="h-8 w-px bg-line/80 mx-0.5 hidden sm:block shrink-0" />
 
       <button
-        class="flex items-center gap-1.5 h-8 pl-2 pr-2.5 rounded-lg border border-brand/30 bg-brand/10 text-brand-soft hover:bg-brand/15 transition-colors"
-        title="积分余额 · 点击充值"
+        class="flex items-center gap-1.5 h-8 pl-2 pr-2.5 rounded-lg border border-brand/30 bg-brand/10 text-brand-soft hover:bg-brand/15 transition-colors shrink-0 whitespace-nowrap"
+        :class="{ 'flash-ok': balancePulse }"
+        title="积分余额 · 点击充值 / 看流水"
         @click="ui.openPoints()"
       >
         <Coins class="w-3.5 h-3.5" />
-        <span class="text-[12px] font-medium tabular-nums">{{ balance.toLocaleString() }}</span>
+        <span class="text-[12px] font-medium tabular-nums">{{ shownBalance.toLocaleString() }}</span>
       </button>
 
-      <div ref="menuEl" class="relative">
+      <div ref="menuEl" class="relative shrink-0">
         <button
-          class="flex items-center gap-1.5 h-9 pl-1 pr-1.5 rounded-xl border bg-ink-850 transition-colors"
+          class="flex items-center gap-1.5 h-9 pl-1 pr-1.5 rounded-xl border bg-ink-850 transition-colors whitespace-nowrap"
           :class="menuOpen ? 'border-brand/50 shadow-[0_0_0_3px_rgba(124,92,255,.15)]' : 'border-line/80 hover:border-line2'"
           @click="toggleMenu"
         >

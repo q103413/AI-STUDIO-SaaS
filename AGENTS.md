@@ -140,6 +140,16 @@
    - 预览图路径固定 `public/thumbs/<场景id>-<序号>.jpg`（640×480、JPEG q82、4:3 居中裁切），序号 = 模板在该场景内的顺序；`public/thumbs` 会被 Vite 原样拷进 `dist/thumbs/`。换图直接覆盖同名文件。
    - **禁止用文生图造中文文案小样**（必乱码）；文档型模板（`kind=doc`）不配 `thumb`，由组件渲染 HTML 小样卡（标题 + MD 徽标 + 灰条 + 表格块）。
    - 弹层一律 `Teleport to body`；验收前先 `reload()`——HMR 可能残留旧弹层节点，`getByRole` 会点到被遮住的元素，改按 AX 索引点。
+   - 第 6 轮增：收藏（`localStorage['ai-studio-fav-examples']`，卡片右上角星标 + 头部「收藏 N」切只看收藏）、「手气不错」随机套用当前筛选结果、`Esc` 关闭。
+11. **指挥台与快捷键（第 6 轮）**：
+   - `CommandPalette.vue`（`Ctrl/Cmd+K`，全局态 `ui.paletteOpen` / `ui.togglePalette()`）：场景切换 / 快捷操作 / 模型切换三组，↑↓ Enter Esc，输入即过滤；父组件必须监听 `@scene @model @library @random @focus-prompt @refresh @new-project` 全部 7 个事件（`Workbench.vue` 已接）。
+   - `Lightbox.vue`（`z-[100]`，`bg-black/90 backdrop-blur-sm`）：props `open/items/index`，emits `update:open/update:index/useRef`；左右键切换、空格或点击缩放、Esc 关闭；`useRef` 由父组件 `onUseRef` 统一 toast，灯箱内不重复提示。任务卡 `JobCard @preview(job)` 与资产卡 `AssetPanel @preview(asset)` 是入口。
+   - 全局键：`/` 聚焦提示词（排除输入控件与已开弹层）；灯箱/示例库各自在 `onMounted` 挂 `keydown`、`onBeforeUnmount` 移除。
+   - 任务完成提醒：`Workbench` 里 `watch` `store.jobs` 的 `id:status` 串并用 `Map` 记旧状态，只在 `queued/running/canceling → succeeded|failed`、`canceling → canceled` 时弹 toast；初始加载不弹。
+   - 提示词区 `PromptComposer.vue`：「灵感」「润色」「历史」三按钮；历史存 `localStorage['ai-studio-prompt-history']`（最多 10 条，提交时记录）；字数上限 1000；聚焦/拖拽时整块加 `.composer-glow` / `.composer-drop`；保留 `defineExpose` 的 `addRef / clear / setPrompt / setStyle / focus / inspire / polish`。
+   - 顶栏 `TopBar.vue`：命令面板按钮（`md` 起显示图标 + `Ctrl K` 键帽，`2xl` 才显示「命令面板」文字），环境芯片按 lg/xl/2xl 逐级显示避免 1280 宽度换行；积分余额数字滚动（`shownBalance` + rAF 缓动 + `setTimeout` 兜底，后台标签页 rAF 暂停也能落到正确值）+ `.flash-ok`。
+12. **视觉特效（第 6 轮补齐，都在 `src/style.css` 与 `tailwind.config.js`）**：`.aurora`（极光 + 26px 点阵 + 顶线）、`.orb` 光球、`.text-grad` / `.text-grad-warm` 流动渐变字、`.logo-orbit` logo 光环、`.hero-beam` / `.hero-spark` 主视觉扫光与光点、`.shine` hover 扫光、`.kbd` 键帽、`.palette-panel`、`.composer-glow` / `.composer-drop`、`.toast-bar`、`.flash-ok`；`prefers-reduced-motion` 下循环动画全部关闭。**关键可见性（Toast、主图）不要依赖 `opacity:0` 的进场动画**；Toast 进入用 `translate/scale`，不要再加 `opacity-0`。
+13. **Tailwind 透明度只写 5 的倍数**：`/12 /72 /92 /98` 都不生成 CSS。第 6 轮踩到 `bg-black/92`（灯箱遮罩透明）与 `via-ink-950/72`（渐变中段失效），已改为 `/90`、`/70`。新增类后建议在 `dist/assets/index-*.css` 里搜类名转义确认生成。
 
 ---
 

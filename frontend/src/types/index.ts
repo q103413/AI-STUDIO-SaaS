@@ -282,3 +282,13 @@ export interface ApiErrorPayload {
   cost?: number
 }
 
+/** 大图灯箱里的单条媒体 */
+export interface LightboxItem {
+  id: string
+  url: string
+  type: 'image' | 'video'
+  title?: string
+  prompt?: string
+  poster?: string
+}
+

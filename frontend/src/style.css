@@ -11,6 +11,7 @@
   body {
     @apply bg-ink-950 text-txt antialiased;
     font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'tnum';
   }
   ::selection {
     background: rgba(124, 92, 255, 0.35);
@@ -46,6 +47,7 @@
   .btn-primary {
     @apply btn px-4 py-2.5 text-white bg-brand-grad shadow-[0_10px_30px_-12px_rgba(124,92,255,.9)]
       hover:brightness-110 active:scale-[.985];
+    background-size: 160% 160%;
   }
   .btn-ghost {
     @apply btn px-3 py-2 text-muted bg-ink-750/70 border border-line hover:text-txt hover:border-line2;
@@ -71,11 +73,25 @@
   .drawer-open {
     display: flex !important;
   }
+  /* 键盘按键帽 */
+  .kbd {
+    @apply inline-flex items-center justify-center gap-0.5 h-[19px] min-w-[19px] px-1 rounded-[5px] border border-line2/80
+      bg-ink-750 text-[10px] font-medium text-muted leading-none shadow-[0_1px_0_0_rgba(255,255,255,.06)_inset,0_1px_0_0_rgba(0,0,0,.6)];
+  }
+  /* 无滚动条（横向滑轨用，仍可滚动） */
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
 }
 
-/* 顶部渐变柔光 */
+/* ================= 背景氛围 ================= */
+/* 顶部渐变柔光 + 点阵网格；用于页面根容器 */
 .aurora {
   background:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.045) 1px, transparent 0) 0 0 / 26px 26px,
     radial-gradient(900px 380px at 18% -10%, rgba(124, 92, 255, 0.22), transparent 60%),
     radial-gradient(760px 340px at 82% -20%, rgba(34, 211, 238, 0.14), transparent 60%),
     radial-gradient(600px 300px at 50% 120%, rgba(124, 92, 255, 0.08), transparent 70%);
@@ -96,38 +112,59 @@
   filter: blur(6px);
   animation: drift 22s ease-in-out infinite;
 }
-@media (prefers-reduced-motion: reduce) {
-  .aurora::before {
-    animation: none;
-  }
-}
-
-.skeleton {
-  background: linear-gradient(90deg, #141822 0%, #1d2331 50%, #141822 100%);
-  background-size: 400px 100%;
-  @apply animate-shimmer;
-}
-
-/* 生成中：扫描线 */
-.scanline::after {
+/* 顶部一道流光细线（极客感） */
+.aurora::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
+  left: 12%;
+  right: 12%;
   top: 0;
-  height: 22%;
+  height: 1px;
+  z-index: 1;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    rgba(124, 92, 255, 0.18) 45%,
-    rgba(34, 211, 238, 0.22) 60%,
-    transparent 100%
-  );
-  animation: scan 2.6s linear infinite;
+  background: linear-gradient(90deg, transparent, rgba(124, 92, 255, 0.55), rgba(34, 211, 238, 0.55), transparent);
+  opacity: 0.55;
 }
 
-/* 卡片：悬停渐变描边光 */
+/* 漂浮光球（页面装饰） */
+.orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  pointer-events: none;
+  opacity: 0.55;
+  animation: floatSlow 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* 噪点纹理，叠在背景上压住渐变色带 */
+.bg-noise {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.035;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+/* ================= 文字与发光 ================= */
+.text-grad {
+  background: linear-gradient(90deg, #9b82ff 0%, #22d3ee 45%, #b06bff 75%, #9b82ff 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradientX 6s ease infinite;
+}
+.text-grad-warm {
+  background: linear-gradient(90deg, #fbbf24, #fb923c 55%, #f472b6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.glow-brand {
+  box-shadow: 0 0 0 1px rgba(124, 92, 255, 0.4), 0 0 28px -4px rgba(124, 92, 255, 0.55);
+}
+
+/* ================= 卡片微交互 ================= */
 .card-surface {
   position: relative;
 }
@@ -151,10 +188,31 @@
   opacity: 1;
 }
 
-/* 主按钮：流光扫过 */
+/* 悬停时一道斜向流光扫过（给需要强调的卡片/按钮用，父级需 overflow-hidden + relative） */
+.shine {
+  position: relative;
+  overflow: hidden;
+}
+.shine::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.13) 50%, transparent 62%);
+  transform: translateX(-130%);
+  transition: transform 0.75s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.shine:hover::before {
+  transform: translateX(130%);
+}
+
+/* 主按钮：流光扫过 + 渐变动画 */
 .btn-primary {
   position: relative;
   overflow: hidden;
+  background-size: 180% 180%;
+  animation: gradientX 5s ease infinite;
 }
 .btn-primary::after {
   content: '';
@@ -187,7 +245,80 @@
   }
 }
 
-/* 文档卡：纸面质感 */
+/* 图标徽章的旋转光环（品牌 logo 用） */
+.logo-orbit {
+  position: relative;
+}
+.logo-orbit::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(124, 92, 255, 0.75) 90deg, rgba(34, 211, 238, 0.75) 180deg, transparent 270deg);
+  filter: blur(6px);
+  opacity: 0.55;
+  animation: spinSlow 8s linear infinite;
+  z-index: -1;
+}
+
+/* ================= 生成态 ================= */
+.skeleton {
+  background: linear-gradient(90deg, #141822 0%, #1d2331 50%, #141822 100%);
+  background-size: 400px 100%;
+  @apply animate-shimmer;
+}
+
+/* 生成中：扫描线 */
+.scanline::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22%;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(124, 92, 255, 0.18) 45%,
+    rgba(34, 211, 238, 0.22) 60%,
+    transparent 100%
+  );
+  animation: scan 2.6s linear infinite;
+}
+
+/* ================= 主视觉大图的光效 ================= */
+.hero-beam {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hero-beam::before {
+  content: '';
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  left: 0;
+  width: 26%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+  animation: beam 6.5s ease-in-out infinite;
+}
+/* 主视觉里漂浮的光点 */
+.hero-spark {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: #fbbf24;
+  box-shadow: 0 0 10px 2px rgba(251, 191, 36, 0.65);
+  pointer-events: none;
+  animation: float 5.5s ease-in-out infinite;
+  opacity: 0.75;
+}
+
+/* ================= 文档卡：纸面质感 ================= */
 .card-doc {
   border-color: rgba(52, 211, 153, 0.22);
   background:
@@ -219,4 +350,66 @@
 .masonry > * {
   break-inside: avoid;
   margin-bottom: 1rem;
+}
+
+/* ================= 命令面板 / 灯箱 ================= */
+.palette-panel {
+  box-shadow:
+    0 0 0 1px rgba(124, 92, 255, 0.18),
+    0 50px 140px -30px rgba(0, 0, 0, 0.98),
+    0 0 120px -40px rgba(124, 92, 255, 0.55);
+}
+.palette-input::placeholder {
+  color: #5c6478;
+}
+
+/* 输入区聚焦光晕（PromptComposer） */
+.composer-glow {
+  box-shadow:
+    0 0 0 1px rgba(124, 92, 255, 0.45),
+    0 0 0 4px rgba(124, 92, 255, 0.1),
+    0 22px 60px -30px rgba(124, 92, 255, 0.75);
+}
+.composer-drop {
+  box-shadow:
+    0 0 0 1px rgba(34, 211, 238, 0.55),
+    0 0 0 4px rgba(34, 211, 238, 0.12),
+    0 22px 60px -30px rgba(34, 211, 238, 0.7);
+}
+
+/* Toast 进度条 */
+.toast-bar {
+  animation: toastBar 4.2s linear forwards;
+}
+
+/* 数字滚动 / 高亮闪一下 */
+.flash-ok {
+  animation: flashOk 0.9s ease-out;
+}
+@keyframes flashOk {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(52, 211, 153, 0);
+  }
+}
+
+/* ================= 动效降级 ================= */
+@media (prefers-reduced-motion: reduce) {
+  .aurora::before,
+  .orb,
+  .hero-beam::before,
+  .hero-spark,
+  .btn-primary,
+  .btn-primary::after,
+  .logo-orbit::before,
+  .text-grad,
+  .shine::before,
+  .toast-bar {
+    animation: none !important;
+  }
+  .shine::before {
+    display: none;
+  }
 }

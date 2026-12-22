@@ -269,37 +269,50 @@ C:\aistudio
 
 ## 9. 前端要点
 
-**技术**：Vue 3 `<script setup>` + TS + Pinia + Vue Router（`/` 单页，`ui.view` 切视图）+ Tailwind（自定义 `ink/brand/aqua/ok/warn/bad` 色板、`brand-grad`、`fade-up/pop/breathe/drift/sheen` 动画）。
+**技术**：Vue 3 `<script setup>` + TS + Pinia + Vue Router（`/` 单页，`ui.view` 切视图）+ Tailwind（自定义 `ink/brand/aqua/ok/warn/bad` 色板、`brand-grad`、`brand-grad-x`、`fade-up/pop/breathe/drift/sheen/float/float-slow/spin-slow/gradient-x/pulse-soft/toast-bar/beam` 动画、`glow-aqua/glow-warn` 阴影）。
 
 **视图**
-- `AuthView.vue`：未登录时的左右分栏登录/注册（`lg` 以下只留表单），注册页签受 `ui.registerEnabled` 控制。
+- `AuthView.vue`：未登录时的左右分栏登录/注册（`lg` 以下只留表单），注册页签受 `ui.registerEnabled` 控制；第 6 轮起左侧是「品牌 logo 光环 + 渐变大标题 + 8 场景大图马赛克（漂浮动画）+ 8/25/11 数字统计 + 三条亮点」，表单卡顶有流动渐变线，输入框 `group-focus-within` 图标变色。
 - `Workbench.vue`：三栏工作台（下方结构）。
 - `AdminView.vue`：管理后台外壳，左导航 5 项 + 内容区，`返回创作工作台`。
 
 **工作台三栏**
 - 左：功能模式（自由创作 / Agent 分镜）→ `ModelPicker` → `DynamicParamForm`（完全由 capabilities 渲染）→ 参考图槽。
-- 中：**`ScenarioHero`（顶部场景大图）→ `ScenarioGallery`（场景库）→ `PromptComposer`（提示词 / 比例 / 风格 / 参考图 / 扣费预估）→ 画布工具条 + `JobCard` 瀑布流**；Agent 模式下换成 `StoryboardPanel`。
-- 右：`AssetPanel` 资产库（可拖到参考图槽、可删除）。
+- 中：**`ScenarioHero`（顶部场景大图）→ `ScenarioGallery`（场景库）→ `PromptComposer`（提示词 / 比例 / 风格 / 参考图 / 扣费预估）→ 画布工具条（类型筛选 + 关键词搜索 + 最新/最早排序 + 生成中统计 + 条数）→ `JobCard` 瀑布流**；Agent 模式下换成 `StoryboardPanel`。画布滚动超过 320px 右下角出现「回到顶部」按钮；画布卡片按 `created_at` 排序（默认最新优先）。
+- 右：`AssetPanel` 资产库（tab + 搜索框、可拖到参考图槽、可删除、点图看大图）。
 
 **关键组件**
 
 | 组件 | 作用 |
 | --- | --- |
-| `ScenarioHero.vue` | 顶部大图：徽标行 + 大标题（场景 slogan + AI 角标）+ 一句话说明 + 三步流程 + 两个按钮（套用首模板 / 查看 N 个模板）+ 底部 8 场景胶片条 |
+| `ScenarioHero.vue` | 顶部大图：徽标行 + 大标题（场景 slogan + AI 角标）+ 一句话说明 + 三步流程 + 两个按钮（套用首模板 / 查看 N 个模板）+ 底部 8 场景胶片条；图上有 `.hero-beam` 扫光与 3 个 `.hero-spark` 光点 |
 | `ScenarioGallery.vue` | 8 个场景卡片横向滑轨，`activeId` 高亮，`@mouseenter` 发 `preview`，点击发 `activate` + `open`（交给 `ExampleLibrary`），标题栏有「全部 N 个示例」入口 |
-| `ExampleLibrary.vue` | 示例库弹层（第 5 轮）：四组标签筛选 + 搜索 + 预览图网格，点卡片发 `apply`，父组件转成 `onApplyScenario` |
-| `PromptComposer.vue` | 提示词区、负向提示词折叠、快捷比例、风格胶囊、扣费预估、Ctrl+Enter 提交 |
-| `JobCard.vue` | 任务卡：进度 / 失败原因 / 重试 / 取消 / 下载 / 复制 / 用作参考 / 设为首尾帧 / 文档预览 |
+| `ExampleLibrary.vue` | 示例库弹层（第 5 轮）：四组标签筛选 + 搜索 + 预览图网格，点卡片发 `apply`，父组件转成 `onApplyScenario`。第 6 轮加：收藏（`localStorage['ai-studio-fav-examples']`，卡片右上角星标，`收藏 N` 按钮切「只看收藏」）、`手气不错` 随机按钮（从当前筛选结果随机挑一个）、`Esc` 关闭、footer 按条件显示「清空筛选」 |
+| `PromptComposer.vue` | 提示词区、负向提示词折叠、快捷比例、风格胶囊、扣费预估、Ctrl+Enter 提交；第 6 轮加：`灵感`（随机填一条场景化示例句）、`润色`（本地规则补画质/结构关键词并前置风格）、`历史`（`localStorage['ai-studio-prompt-history']`，最多 10 条，提交时记录，可清空）、字数 `n/1000` + `maxlength=1000`、聚焦/拖拽时外层 `.composer-glow`/`.composer-drop`、整块可接收拖拽 |
+| `JobCard.vue` | 任务卡：进度 / 失败原因 / 重试 / 取消 / 下载 / 复制 / 用作参考 / 设为首尾帧 / 文档预览；第 6 轮起成功图片可点击、hover 操作栏有 `大图` 按钮，发 `preview(job)` |
+| `AssetPanel.vue` | 资产库：tab + 搜索；点图发 `preview(asset)`，hover 有「看大图 / 设为参考 / 删除」 |
+| `CommandPalette.vue` | 第 6 轮新增：`Ctrl+K` 命令面板（`Teleport to body`，`z-[95]`，`.palette-panel` 光晕）。三组：8 个场景切换、快捷操作（打开示例库 / 手气不错 / 聚焦提示词 / 切 Agent 或自由创作 / 新建项目 / 刷新全部 / 充值流水 / admin 进后台）、11 个模型切换；↑↓ Enter Esc，实时过滤；事件 `scene/model/library/random/focus-prompt/refresh/new-project` |
+| `Lightbox.vue` | 第 6 轮新增：全屏大图/视频预览（`z-[100]`，`bg-black/90 backdrop-blur-sm`）。props `open/items/index`，emits `update:open/update:index/useRef`；← → 切换、空格/点击缩放 1.6×、Esc 关闭、底部提示词 + 放大/用作参考/下载/复制链接/原图 + 缩略图胶片条；图片加载失败显示「原文件打不开」 |
 | `PointsPanel.vue` | 积分弹窗：余额、流水（含「后台调整」）、充值套餐 |
-| `TopBar.vue` | 品牌、项目切换、实时通道状态、积分胶囊、头像菜单（admin 才显示「管理后台」） |
-| `ToastHost.vue` | 全局 toast |
+| `TopBar.vue` | 品牌（`.logo-orbit` 光环 + `text-grad`）、项目切换、环境芯片（MySQL lg / Redis xl / FFmpeg 2xl）、实时通道、`命令面板 Ctrl K` 按钮（md 起显示图标+K，2xl 才显示文字）、刷新、积分胶囊（余额数字滚动 + `.flash-ok` 闪框）、头像菜单（admin 才显示「管理后台」） |
+| `ToastHost.vue` | 全局 toast：左侧色条 + 图标底 + 底部 `.toast-bar` 4.2s 进度条，`pointer-events-none` 容器；进入动画只用 `translate/scale`（不依赖 opacity） |
+
+**全局快捷键与实时提醒（第 6 轮）**
+- `Ctrl/Cmd + K`：切命令面板（`Workbench.onGlobalKey`，顶栏按钮同样调 `ui.togglePalette()`）。
+- `/`：非输入态下聚焦提示词框（`composer.focus()`）；示例库打开时 `Esc` 关闭、灯箱打开时 `Esc` 关闭/`←→` 切换/空格缩放。
+- 完成提醒：`Workbench` 里 `watch` `store.jobs` 的 `id:status` 串（`prevStatus` Map 比对），`queued/running/canceling → succeeded` 弹 `ui.ok('图片/视频/文档已生成', …)`，`→ failed` 弹 `ui.err('生成失败', error_msg)`，`canceling → canceled` 弹 `ui.info('已取消生成')`；首次加载不会误弹。
+- 灯箱数据：`onJobPreview(job)` 收集当前项目所有成功且非文档的任务结果（按 store.jobs 顺序）并定位到被点的那条；`onAssetPreview(asset)` 收集资产库里非文档素材。`useRef` 由父组件 `onUseRef` 统一 toast（灯箱内不再重复提示）。
 
 **状态**
 - `stores/auth.ts`：登录态、令牌持久化、`/auth/me`。
 - `stores/workbench.ts`：models / projects / jobs / assets / 筛选 / `applyPreset`（按 `kind` + `provider_ready` 选模型）/ `applySSE`。
 - `stores/sse.ts`：`EventSource` 连接、断线重连、按 `currentProjectId` 重连。
-- `stores/ui.ts`：`view`（workbench/admin）、站点配置 `site/siteName/announcement/registerEnabled/signupBonus`、`openPoints()`、toast。
+- `stores/ui.ts`：`view`（workbench/admin）、`paletteOpen` + `openPalette/closePalette/togglePalette`、站点配置 `site/siteName/announcement/registerEnabled/signupBonus`、`openPoints()`、toast（`Toast` 类型已导出）。
 - `stores/admin.ts`：后台五个子页的数据与操作。
+- `types/index.ts`：`LightboxItem { id; url; type: 'image'|'video'; title?; prompt?; poster? }`。
+
+**样式工具类（`src/style.css`，第 6 轮补齐）**
+- `.aurora`（极光 + 26px 点阵 + 顶部渐变细线）、`.orb` 光球、`.bg-noise`、`.text-grad` / `.text-grad-warm`（流动渐变文字）、`.glow-brand`、`.shine`（hover 扫光）、`.logo-orbit`（logo 旋转光环）、`.hero-beam` / `.hero-spark`（主视觉光效）、`.kbd`（键帽）、`.scrollbar-none`、`.palette-panel`、`.composer-glow` / `.composer-drop`、`.toast-bar`、`.flash-ok`；末尾 `@media (prefers-reduced-motion: reduce)` 统一关掉上述循环动画。
 
 **示例库与标签（第 5 轮）**
 - 数据侧：`scenarios.ts` 的 `ScenarioTemplate` 增 `tags: string[]` + `thumb?: string`；`EXAMPLES` 把 25 条模板摊平成 25 个示例（id 形如 `ecom-1`），`buildTagGroups()` 从真实数据里取四组标签的值（场景 / 类型 / 风格 / 比例），保证不会出现空结果标签。
@@ -312,7 +325,7 @@ C:\aistudio
 - 点胶片条 → `activeSceneId` 变；点场景库卡片 → 同步变并打开该场景示例库；鼠标划过场景库 → `previewSceneId` 先预览，移开回落；点大图「套用」= 套用该场景第一条模板（同一个 `onApplyScenario`，模型/比例/风格/提示词一起切）；点「查看 N 个模板」→ `openLibrary(id)`。
 - 主图 `public/heroes/<sceneId>.jpg`（1600×900，8 张，约 1.3MB 合计），文案在 `src/data/heroes.ts`（`slogan / sub / steps`）。换图直接覆盖同名文件；加新场景要在 `scenarios.ts` + `heroes.ts` 各加一条（没配图会回落场景名）。
 
-**视觉规范**：深色（`#05060A` 底）、`brand #7C5CFF → aqua #22D3EE` 渐变、圆角 12–16px、卡片渐变描边、按钮流光、极光漂移、生成中扫描线、文档纸面质感。详见 `AGENTS.md` 第 6 节。
+**视觉规范**：深色（`#05060A` 底）、`brand #7C5CFF → aqua #22D3EE` 渐变、圆角 12–16px、卡片渐变描边、按钮流光（`gradient-x` 流动）、极光 + 点阵漂移、主视觉扫光 + 光点、生成中扫描线、文档纸面质感、命令面板 / 灯箱光晕。详见 `AGENTS.md` 第 6 节。
 
 ---
 
@@ -351,19 +364,26 @@ C:\aistudio
 
 | 用户名 | 密码 | 角色 | 积分 | 备注 |
 | --- | --- | --- | --- | --- |
-| `demo` | `demo123456` | admin | 2295 | 演示主账号，ID 固定 `local-user`，承接最早的项目与任务 |
+| `demo` | `demo123456` | admin | 2290 | 演示主账号，ID 固定 `local-user`，承接最早的项目与任务（第 6 轮验收时用本地模拟引擎生成 1 张图扣 5 分：2295 → 2290） |
 | `visual` | （第 2 轮建的验收号） | user | 295 | 界面验收留存的资产 |
 | `tester281` | — | user | 300 | 第 3 轮后台测试号（调过积分后已还原） |
 
 ---
 
-## 12. 迭代历史（5 轮，已全部完成并验收）
+## 12. 迭代历史（6 轮，已全部完成并验收）
 
 1. **第 1 轮 · 工作台本体**：Go 后端（11 个模型、适配器、Redis 队列、ffmpeg、SSE）+ Vue3 深色三栏工作台 + 图像/视频/文档三类任务 + 8 场景 24 模板 + Agent 分镜 + 积分扣费 + 资产库；Windows 本地装好 Go/Node/MySQL/Redis/ffmpeg，写了启动脚本与 README/AGENTS。
 2. **第 2 轮 · 注册登录 + 积分体系**：`ai_users`、bcrypt、HMAC 令牌、邀请赠送、积分流水、充值套餐、`PointsPanel`、`AuthView`。
 3. **第 3 轮 · 管理后台**：`/api/admin/*` 10 个接口 + `AdminView` 五个子页（概览 / 用户 / 流水 / 模型定价 / 系统配置）；`ai_settings` 成为配置唯一来源；`requireAuth` 改查库装载用户并拦停用；后台五项安全兜底逐条回归。
 4. **第 4 轮 · 顶部场景大图**：`ScenarioHero`（大图 + 标题 + 三步流程 + 双按钮 + 胶片条）、8 张 1600×900 主视觉、`heroes.ts` 文案、与场景库双向同步 + 悬停预览。
 5. **第 5 轮 · 示例库（标签 + 预览图）**：`ScenarioTemplate` 加 `tags`/`thumb`、`EXAMPLES` 摊平成 25 个示例、`buildTagGroups()` 四组标签、`ExampleLibrary.vue` 弹层（组间且 / 组内或、场景与类型单选、风格与比例多选、关键词搜索）、17 张 640×480 预览图入 `public/thumbs/`、8 条文档模板用 HTML 小样卡；同时把「模板数 24」这个旧数改成 25（4+3+3+3+3+3+2+4）。
+6. **第 6 轮 · 界面与交互大升级（纯前端，后端零改动）**：
+   - 视觉底座：`tailwind.config.js` 加 7 组动画 keyframes（float / floatSlow / spinSlow / gradientX / pulseSoft / toastBar / beam）+ `glow-aqua` / `glow-warn` 阴影 + `brand-grad-x` / `warn-grad` 渐变；`style.css` 重写，新增 `.orb/.bg-noise/.text-grad/.text-grad-warm/.glow-brand/.shine/.logo-orbit/.hero-beam/.hero-spark/.kbd/.scrollbar-none/.palette-panel/.composer-glow/.composer-drop/.toast-bar/.flash-ok`，`.aurora` 加 26px 点阵与顶部渐变线，`.btn-primary` 流光流动，末尾 `prefers-reduced-motion` 降级。
+   - 指挥台：新增 `CommandPalette.vue`（`Ctrl+K`：场景切换 / 快捷操作 / 模型切换三组，↑↓ Enter Esc，实时过滤）；新增 `Lightbox.vue`（任务结果与资产库共用的大图/视频灯箱：←→ 切换、空格缩放、Esc、用作参考、下载、复制链接、胶片条）。
+   - 画布增强：`Workbench.vue` 加关键词搜索（提示词/模型/类型）、最新/最早排序、生成中/排队/条数统计、回到顶部（>320px 出现）、任务完成/失败/取消实时 toast 提醒、全局快捷键（`Ctrl+K`、`/`）、挂载命令面板与灯箱。
+   - 提示词区：`PromptComposer.vue` 加「灵感」（随机场景化提示词，图像/视频/文档三套）、「润色」（本地规则补画质/结构词 + 前置风格）、「历史」（localStorage 最多 10 条，可清空）、字数 `n/1000`、聚焦/拖拽光晕、整块可拖入参考图。
+   - 示例库：`ExampleLibrary.vue` 加收藏（localStorage + 星标 + 「只看收藏」）、「手气不错」随机套用、Esc 关闭。
+   - 其他：`JobCard`/`AssetPanel` 点图预览 + 资产搜索；`ScenarioHero` 扫光与光点；`TopBar` 命令面板按钮 + logo 光环 + 积分数字滚动 + `.flash-ok`；`ToastHost` 重做（左侧色条 / 图标底 / 4.2s 进度条）；`AuthView` 重做左侧（场景马赛克 + 数字统计 + 渐变标题）并修正「24 条模板 → 25」；顺带修复 `ScenarioHero` 的 `via-ink-950/72`、`Lightbox` 的 `bg-black/92` 这类不生成的非 5 倍数透明度。
 
 ---
 
@@ -389,6 +409,10 @@ C:\aistudio
 18. **AI 生成中文一定会乱码**：给中文文案做「预览图」别用文生图，用 HTML/CSS 拼小样卡（`ExampleLibrary` 里文档模板就是这么做的）。
 19. **HMR + `Teleport to body` 会留下旧弹层节点**：改完弹层组件后 DOM 里可能出现两套同名按钮，`getByRole` 会点到被遮住的那个；验收前先 `reload()`，并用 AX 索引点按钮而不是按名字 nth 猜。
 20. **筛选芯片要用 AX 索引点**：卡片里的「视频 / 文档」文字也会被 `getByRole` 命中，导致 "obscured by another element"；`getState()` 里按「类型」那一行的索引点。
+21. **Tailwind 透明度只支持 5 的倍数**：`/12 /72 /92 /98` 都不会生成 CSS（第 6 轮真的踩到：`Lightbox` 写 `bg-black/92` 导致全屏遮罩透明、`ScenarioHero` 写 `via-ink-950/72` 导致渐变中段失效）。→ 只用 `/5 /10 /15 … /95`；改完用 `Select-String` 在 `dist/assets/index-*.css` 里搜一下类名转义（如 `bg-black\/90`）确认生成。
+22. **Vue `<TransitionGroup>` 的 `enter-from-class="opacity-0 …"` 在 rAF 被暂停的环境里会永远停在 opacity 0** → Toast 进入动画只写 `translate/scale`，不用 `opacity-0`；依赖 `requestAnimationFrame` 删类的逻辑（含 leave 阶段）在内置浏览器里可能一直不执行，表现为 toast 不自动消失——是自动化环境现象，真实可见标签页里 rAF 正常。
+23. **内置浏览器里 `el.scrollTop = 700` 不触发 `scroll` 事件**（渲染帧被暂停），要验证滚动相关 UI（回到顶部按钮）就在 `evaluate` 里手动 `dispatchEvent(new Event('scroll'))`；同理 `getBoundingClientRect` 要在去掉进场动画后再量（`pop` 的 `scale(.97)` 会让坐标偏 ~15px，点坐标容易点空到遮罩上）。
+24. **全局快捷键不要抢输入框**：`/` 聚焦提示词前要排除 `INPUT/TEXTAREA/SELECT/contentEditable`，且弹层（灯箱 / 示例库 / 命令面板）打开时不触发；监听器在 `onBeforeUnmount` 移除。
 
 ---
 
@@ -399,7 +423,7 @@ C:\aistudio
 - 第 4 轮的大图只在 ≥768px 宽度实测，`<768px` 的紧凑版没实机点过。
 - 示例库的 17 张预览图是 AI 生成的概念图（与模板提示词同方向），不是真实生成结果；想换成真出图，直接覆盖 `public/thumbs/<id>-<n>.jpg` 即可。
 - `backend_legacy` / `frontend_legacy` 是第 0 轮原型，仅作参考，不参与构建，确认无用后可删。
-- 可选增强：场景主图支持后台配置、模板收藏、任务批量导出、SSE 断线补偿、对象存储替换本地 `storage`。
+- 可选增强：场景主图支持后台配置、任务批量导出、SSE 断线补偿、对象存储替换本地 `storage`；命令面板可加「最近打开 / 最近生成」分组，提示词灵感可接 LLM 生成（现在是本地固定句库）。
 
 ---
 

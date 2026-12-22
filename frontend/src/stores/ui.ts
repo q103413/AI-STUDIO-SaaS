@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { api } from '@/api'
 import type { PublicSettings } from '@/types'
 
-interface Toast {
+export interface Toast {
   id: number
   type: 'ok' | 'err' | 'info'
   title: string
@@ -14,6 +14,8 @@ export const useUiStore = defineStore('ui', () => {
   const toasts = ref<Toast[]>([])
   // 积分充值面板是全局弹窗：顶栏、积分不足提示都能打开它
   const pointsOpen = ref(false)
+  // 命令面板（Ctrl+K）：顶栏按钮、全局快捷键共用
+  const paletteOpen = ref(false)
   // 顶层视图：工作台 / 管理后台
   const view = ref<'workbench' | 'admin'>('workbench')
   // 站点公开配置（后台可改）：公告、是否开放注册、注册赠送积分
@@ -47,6 +49,7 @@ export const useUiStore = defineStore('ui', () => {
   return {
     toasts,
     pointsOpen,
+    paletteOpen,
     view,
     site,
     siteName,
@@ -58,6 +61,9 @@ export const useUiStore = defineStore('ui', () => {
     loadSite,
     openPoints: () => (pointsOpen.value = true),
     closePoints: () => (pointsOpen.value = false),
+    openPalette: () => (paletteOpen.value = true),
+    closePalette: () => (paletteOpen.value = false),
+    togglePalette: () => (paletteOpen.value = !paletteOpen.value),
     goWorkbench: () => {
       view.value = 'workbench'
       // 后台可能改过公告 / 注册开关，回来时重新拉一次公开配置
