@@ -12,6 +12,7 @@ import {
   Images,
   LayoutDashboard,
   LogOut,
+  PenTool,
   Plus,
   RefreshCw,
   Server,
@@ -204,6 +205,14 @@ async function logout() {
         @click="ui.goModelStudio()"
       >
         <Box class="w-3.5 h-3.5" />3D Studio
+      </button>
+      <button
+        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
+        :class="ui.view === 'canvas' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
+        title="AI 画布：无限画布、图层、选区与 AI 编辑"
+        @click="ui.goCanvas()"
+      >
+        <PenTool class="w-3.5 h-3.5" />AI Canvas
       </button>
     </div>
 

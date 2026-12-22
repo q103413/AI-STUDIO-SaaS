@@ -76,7 +76,7 @@ function scrollToTemplates() {
   document.getElementById('templates')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-function enterStudio(type: 'image' | 'video' | 'doc' | 'agent' | 'modelstudio') {
+function enterStudio(type: 'image' | 'video' | 'doc' | 'agent' | 'modelstudio' | 'canvas') {
   // Agent Studio 已升级为独立的可视化工作流编辑器
   if (type === 'agent') {
     ui.goAgent()
@@ -85,6 +85,11 @@ function enterStudio(type: 'image' | 'video' | 'doc' | 'agent' | 'modelstudio') 
   // 3D 模型工坊是独立的 Three.js 展示工具
   if (type === 'modelstudio') {
     ui.goModelStudio()
+    return
+  }
+  // AI 画布是独立的 Konva 无限画布
+  if (type === 'canvas') {
+    ui.goCanvas()
     return
   }
   const map: Record<string, HomeEntry> = {

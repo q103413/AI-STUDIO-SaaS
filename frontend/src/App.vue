@@ -9,12 +9,13 @@ import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 import { setUnauthorizedHandler } from '@/api'
 
-// 重量级视图按需加载：Agent Studio（Vue Flow）、画廊（瀑布流）、管理后台、3D 模型工坊（Three.js）
+// 重量级视图按需加载：Agent Studio（Vue Flow）、画廊（瀑布流）、管理后台、3D 模型工坊（Three.js）、AI 画布（Konva）
 // 仅在首次进入对应视图时拉取 chunk，减小首屏 bundle。
 const AdminView = defineAsyncComponent(() => import('@/views/AdminView.vue'))
 const AgentStudio = defineAsyncComponent(() => import('@/views/AgentStudio.vue'))
 const Gallery = defineAsyncComponent(() => import('@/views/Gallery.vue'))
 const ModelStudio = defineAsyncComponent(() => import('@/views/ModelStudio.vue'))
+const CanvasView = defineAsyncComponent(() => import('@/views/CanvasView.vue'))
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -26,6 +27,7 @@ const showHome = computed(() => ui.view === 'home')
 const showAgent = computed(() => ui.view === 'agent')
 const showGallery = computed(() => ui.view === 'gallery')
 const showModelStudio = computed(() => ui.view === 'modelstudio')
+const showCanvas = computed(() => ui.view === 'canvas')
 
 onMounted(async () => {
   // 令牌失效（后端重启换了 secret / 过期）时统一回到登录页
@@ -59,6 +61,7 @@ onMounted(async () => {
   <AgentStudio v-else-if="showAgent" />
   <Gallery v-else-if="showGallery" />
   <ModelStudio v-else-if="showModelStudio" />
+  <CanvasView v-else-if="showCanvas" />
   <Workbench v-else />
 
   <ToastHost />
