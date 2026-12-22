@@ -103,13 +103,13 @@ SIGNUP_BONUS_POINTS=300    # 新用户注册赠送积分
 
 ### 数据快照 `deploy\seed-data.sql`
 
-仓库里带了一份导出好的库快照（结构 + 数据，7 张表 53 行：用户 3、项目 4、任务 10、资产 8、积分流水 11、模型 11、配置 6），换机器想直接拥有现成的账号和任务记录时用它，不用等 seed 重新生成：
+仓库里带了一份导出好的库快照（结构 + 数据，7 张表 59 行：用户 3、项目 4、任务 12、资产 10、积分流水 13、模型 11、配置 6），换机器想直接拥有现成的账号和任务记录时用它，不用等 seed 重新生成：
 
 ```powershell
 & C:\dev\mysql\bin\mysql.exe --user=aistudio --password=aistudio_pass --port=3307 --host=127.0.0.1 aistudio -e "source C:/aistudio/deploy/seed-data.sql"
 ```
 
-脚本内含 `DROP TABLE IF EXISTS`，会覆盖同名表；导入后 `demo / demo123456`（admin，2295 积分）、`visual`（295）、`tester281`（300）都能直接登录。注意只恢复了数据库，`backend\storage` 里的图片/视频文件不在仓库内，资产卡片会有元数据但打不开原文件。（当前运行库中 demo 为 2285 积分：第 6、7 轮验收时各用本地模拟引擎生成过 1 张图、各扣 5 分，任务与资产仍在。）
+脚本内含 `DROP TABLE IF EXISTS`，会覆盖同名表；导入后 `demo / demo123456`（admin，2285 积分）、`visual`（295）、`tester281`（300）都能直接登录。注意只恢复了数据库，`backend\storage` 里的图片/视频文件不在仓库内，资产卡片会有元数据但打不开原文件。（快照即当前运行库状态：demo 已扣掉第 6、7 轮验收时用本地模拟引擎生成 2 张图各 5 分的消耗，任务与资产仍在。）
 
 ## 场景库与文档生成
 

@@ -79,7 +79,7 @@ C:\aistudio
 │  └─ dist\                  构建产物（**已入库**，2.3MB，nginx 可直接指到这里）
 ├─ scripts\                  dev-backend.ps1 / dev-frontend.ps1 / start-all.ps1 / stop-all.ps1
 ├─ deploy\nginx.conf         生产反代示例
-├─ deploy\seed-data.sql      数据库快照（结构 + 数据，53 行，见 §6.1）
+├─ deploy\seed-data.sql      数据库快照（结构 + 数据，59 行，见 §6.1）
 ├─ .trae\rules\project_rules.md   早期协作规则
 ├─ backend_legacy\           第 0 轮原型后端（保留参考，不参与构建）
 ├─ frontend_legacy\          第 0 轮原型前端（保留参考，不参与构建）
@@ -177,14 +177,14 @@ C:\aistudio
 
 ### 6.1 数据快照 `deploy\seed-data.sql`（已入库）
 
-仓库里带了一份 2026-12-21 的库快照：mysqldump 8.0.28 导出，UTF-8 无 BOM，`--no-create-db --complete-insert --skip-extended-insert`（每行一条 INSERT，方便 diff 和手改），文件头有导入说明。内容 = 7 张表结构 + 53 行数据（与上表数据量一致）。
+仓库里带了一份 2026-12-22 的库快照：mysqldump 8.0.28 导出，UTF-8 无 BOM，`--no-create-db --complete-insert --skip-extended-insert`（每行一条 INSERT，方便 diff 和手改），文件头有导入说明。内容 = 7 张表结构 + 59 行数据（与上表数据量一致）。
 
 ```powershell
 # 库已存在时直接覆盖式还原（脚本内有 DROP TABLE IF EXISTS）
 & C:\dev\mysql\bin\mysql.exe --user=aistudio --password=aistudio_pass --port=3307 --host=127.0.0.1 --default-character-set=utf8mb4 aistudio -e "source C:/aistudio/deploy/seed-data.sql"
 ```
 
-- 已在原库上做过一次「导出 → 导回」实测：7 表行数、3 个账号积分（2295/295/300）、中文公告与充值套餐 JSON、任务提示词中文全部一致，导完 `/api/health` 立刻恢复 `status=ok`。
+- 已在原库上做过一次「导出 → 导回」实测：7 表行数、3 个账号积分（2285/295/300）、中文公告与充值套餐 JSON、任务提示词中文全部一致，导完 `/api/health` 立刻恢复 `status=ok`。
 - 只还原数据库，**不还原 `backend\storage` 里的文件**（未入库），所以老资产卡片有元数据但原文件打不开；新生成的任务不受影响。
 - 想重新生成快照：`mysqldump --user=aistudio --password=aistudio_pass --port=3307 --host=127.0.0.1 --default-character-set=utf8mb4 --single-transaction --no-tablespaces --no-create-db --skip-add-locks --skip-extended-insert --complete-insert --result-file=deploy\seed-data.sql aistudio`（注意别用 PowerShell 的 `>` 重定向，PS 5.1 会写成 UTF-16）。
 
