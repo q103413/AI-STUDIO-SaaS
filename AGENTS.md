@@ -162,6 +162,14 @@
     - **场景状态只有一份**（第 8 轮提升到 `stores/workbench.ts` 的 `activeSceneId` + `setScene(id)`），首页胶片条与工作台 `ScenarioHero/ScenarioGallery` 共用；`Workbench.vue` 里 `activeSceneId` 用 `computed(() => store.activeSceneId)`，改场景一律 `store.setScene(x)`。
     - **首页 → 工作台跳转用 `pendingEntry`**（`stores/workbench.ts`）：`{mode?, sceneId?, taskFilter?, applyTemplate?, exampleId?}`；`HomeView` 写进 store，`Workbench.bootstrap()` 后消费一次并清空（切 mode/scene/taskFilter，并按需套场景第一模板或指定示例）。跳转映射见 `docs/PROJECT_MEMORY.md` §9。
     - **页面级根容器用 `w-full` 不要 `w-screen`**：`w-screen`（100vw 含滚动条）在页面有垂直滚动条时会横向溢出约 8px（第 8 轮实测），已把 `HomeView` 根容器改成 `w-full`。
+16. **图片/视频创作工作台专业级升级（第 9 轮，纯前端，后端零改动）**：
+    - **左右栏折叠**：`Workbench.vue` 的 `leftCollapsed/rightCollapsed` 控制 aside 显隐（桌面端 `PanelLeftClose/PanelRightClose` 收起，工具条出 `PanelLeftOpen/PanelRightOpen`「展开」按钮）；窄屏沿用既有 `drawer` 抽屉，不要混用。
+    - **生成历史抽屉**：`historyOpen` + `Teleport to body`，倒序 `store.jobs`（按 `created_at`），复用 `STATUS_META` 显示状态点/文案，点成功项走 `onJobPreview`。
+    - **全屏**：`requestFullscreen().catch(() => ui.info(...))` + `fullscreenchange` 同步 `fullscreen` ref；内置浏览器（headless）不支持全屏属环境限制，别当 bug。
+    - **任务卡三件套**：任务 ID 短 8 位 + 点击复制完整 id（`JobCard` 发 `copyId` 用 `navigator.clipboard`）；复制提示词（`copyPrompt`）；收藏走父组件 `toggleFav` 写 `localStorage['ai-studio-fav-jobs']`（与示例收藏 `ai-studio-fav-examples` 分开），工具条星标切「只看收藏」。
+    - **提示词 `示例` + `清空`**：示例下拉按 `isDoc/video/image` 三套句库（复用 `INSPIRE_*`），点外部关闭（`onDocPointer` 一并处理 `exampleWrap`）；`clearAll` 清 prompt/negative/style。
+    - **分镜增删排序**：`StoryboardPanel` 的 `addShot/removeShot/moveShot/updateDuration`，增删排序后 `renumber()` 重排 `index`（1..n）；**提交仍逐镜头各建一个 job（`parent_job_id` 关联），不整体提交**，`/agent/plan` 只负责拆镜头。
+    - **禁止伪造进度 / 死参数**：进度只用后端真实 `job.progress`（mock 引擎 5%→100% 递增）；后端 `sanitizeParams` 只保留 `capabilities.params` 声明过的字段，`seed`（非 comfy）、`motion`（镜头运动）、`生成变体` 后端不支持 → 不做死参数，任务状态机（`queued→running→succeeded|failed|blocked`、`canceling→canceled`、重试建新 job_id）一律不动。
 
 ---
 

@@ -41,9 +41,11 @@ const showNegative = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 const taRef = ref<HTMLTextAreaElement | null>(null)
 const histWrap = ref<HTMLElement | null>(null)
+const exampleWrap = ref<HTMLElement | null>(null)
 const dragging = ref(false)
 const focused = ref(false)
 const historyOpen = ref(false)
+const exampleOpen = ref(false)
 const history = ref<string[]>(loadHistory())
 
 const MAX_LEN = 1000
@@ -179,6 +181,26 @@ function inspire() {
   focusTextarea()
 }
 
+const inspirePool = computed(() =>
+  isDoc.value ? INSPIRE_DOC : props.model?.task_type === 'video' ? INSPIRE_VIDEO : INSPIRE_IMAGE,
+)
+
+function useExample(text: string) {
+  prompt.value = text
+  exampleOpen.value = false
+  focusTextarea()
+  ui.info('已填入示例提示词', '可以继续修改后生成')
+}
+
+function clearAll() {
+  prompt.value = ''
+  negative.value = ''
+  style.value = ''
+  showNegative.value = false
+  focusTextarea()
+  ui.info('已清空提示词')
+}
+
 function polish() {
   const base = prompt.value.trim()
   if (!base) {
@@ -250,8 +272,8 @@ function addRef(url: string) {
 }
 
 function onDocPointer(e: PointerEvent) {
-  if (!historyOpen.value) return
-  if (histWrap.value && !histWrap.value.contains(e.target as Node)) historyOpen.value = false
+  if (historyOpen.value && histWrap.value && !histWrap.value.contains(e.target as Node)) historyOpen.value = false
+  if (exampleOpen.value && exampleWrap.value && !exampleWrap.value.contains(e.target as Node)) exampleOpen.value = false
 }
 
 onMounted(() => document.addEventListener('pointerdown', onDocPointer))
@@ -302,8 +324,43 @@ defineExpose({
         </button>
       </div>
 
-      <!-- 灵感 / 润色 / 历史 -->
+      <!-- 示例 / 灵感 / 润色 / 历史 / 清空 -->
       <div class="flex items-center gap-1.5">
+        <div ref="exampleWrap" class="relative">
+          <button
+            class="h-6 px-2 rounded-md text-[11px] border bg-ink-800/60 flex items-center gap-1 transition-colors"
+            :class="
+              exampleOpen
+                ? 'border-brand/60 text-brand-soft'
+                : 'border-line/70 text-muted hover:text-brand-soft hover:border-brand/50'
+            "
+            title="示例提示词"
+            @click="exampleOpen = !exampleOpen"
+          >
+            <Sparkles class="w-3 h-3" />示例
+          </button>
+          <div
+            v-if="exampleOpen"
+            class="absolute left-0 top-full mt-1.5 z-40 w-[460px] max-w-[74vw] rounded-xl border border-line2 bg-ink-800 shadow-2xl overflow-hidden animate-pop"
+          >
+            <div class="flex items-center justify-between px-3 h-9 border-b border-line/70">
+              <span class="text-[11.5px] text-muted">
+                示例提示词 · {{ isDoc ? '文档' : model?.task_type === 'video' ? '视频' : '图像' }}
+              </span>
+              <span class="text-[10.5px] text-faint">{{ inspirePool.length }} 条</span>
+            </div>
+            <div class="max-h-[260px] overflow-y-auto p-1.5">
+              <button
+                v-for="(ex, i) in inspirePool"
+                :key="i"
+                class="w-full text-left px-2.5 py-2 rounded-lg text-[12px] text-muted hover:bg-ink-700 hover:text-txt transition-colors leading-relaxed line-clamp-2"
+                @click="useExample(ex)"
+              >
+                {{ ex }}
+              </button>
+            </div>
+          </div>
+        </div>
         <button
           class="h-6 px-2 rounded-md text-[11px] border border-line/70 bg-ink-800/60 text-muted hover:text-warn hover:border-warn/50 flex items-center gap-1 transition-colors"
           title="随机填入一条灵感提示词"
@@ -360,6 +417,13 @@ defineExpose({
             <p v-else class="px-3 py-5 text-[11.5px] text-faint text-center">还没有历史记录，成功提交一次生成后会自动记住提示词</p>
           </div>
         </div>
+        <button
+          class="h-6 px-2 rounded-md text-[11px] border border-line/70 bg-ink-800/60 text-muted hover:text-bad hover:border-bad/50 flex items-center gap-1 transition-colors"
+          title="清空提示词 / 负向词 / 风格"
+          @click="clearAll"
+        >
+          <Trash2 class="w-3 h-3" />清空
+        </button>
       </div>
 
       <div class="ml-auto flex items-center gap-3 text-[11px] text-faint">

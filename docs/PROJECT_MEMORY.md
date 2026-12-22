@@ -279,8 +279,9 @@ C:\aistudio
 
 **工作台三栏**
 - 左：功能模式（自由创作 / Agent 分镜）→ `ModelPicker` → `DynamicParamForm`（完全由 capabilities 渲染）→ 参考图槽。
-- 中：**`ScenarioHero`（顶部场景大图）→ `ScenarioGallery`（场景库）→ `PromptComposer`（提示词 / 比例 / 风格 / 参考图 / 扣费预估）→ 画布工具条（类型筛选 + 关键词搜索 + 最新/最早排序 + 生成中统计 + 条数）→ `JobCard` 瀑布流**；Agent 模式下换成 `StoryboardPanel`。画布滚动超过 320px 右下角出现「回到顶部」按钮；画布卡片按 `created_at` 排序（默认最新优先）。
+- 中：**`ScenarioHero`（顶部场景大图）→ `ScenarioGallery`（场景库）→ `PromptComposer`（提示词 / 比例 / 风格 / 参考图 / 扣费预估）→ 画布工具条（类型筛选 + 关键词搜索 + 最新/最早排序 + 收藏筛选 + 生成中统计 + 条数 + 生成历史 + 全屏）→ `JobCard` 瀑布流**；Agent 模式下换成 `StoryboardPanel`。画布滚动超过 320px 右下角出现「回到顶部」按钮；画布卡片按 `created_at` 排序（默认最新优先）。
 - 右：`AssetPanel` 资产库（tab + 搜索框、可拖到参考图槽、可删除、点图看大图）。
+- 第 9 轮布局增强（纯前端）：左栏折叠（`md` 断点，桌面端 `PanelLeftClose` 收起，工具条出「展开模型」按钮）、右栏折叠（`xl` 断点）、全屏（`requestFullscreen`，失败 catch 提示）、生成历史抽屉（`historyOpen` 右滑出、倒序列表、状态点/类型/模型/提示词/时间，点成功项可预览）；收藏筛选（工具条星标按钮切「只看收藏」，任务收藏存 `localStorage['ai-studio-fav-jobs']`，与示例收藏 `ai-studio-fav-examples` 分开）。
 
 **关键组件**
 
@@ -289,8 +290,9 @@ C:\aistudio
 | `ScenarioHero.vue` | 顶部大图：徽标行 + 大标题（场景 slogan + AI 角标）+ 一句话说明 + 三步流程 + 两个按钮（套用首模板 / 查看 N 个模板）+ 底部 8 场景胶片条；图上有 `.hero-beam` 扫光与 3 个 `.hero-spark` 光点 |
 | `ScenarioGallery.vue` | 8 个场景卡片横向滑轨，`activeId` 高亮，`@mouseenter` 发 `preview`，点击发 `activate` + `open`（交给 `ExampleLibrary`），标题栏有「全部 N 个示例」入口 |
 | `ExampleLibrary.vue` | 示例库弹层（第 5 轮）：四组标签筛选 + 搜索 + 预览图网格，点卡片发 `apply`，父组件转成 `onApplyScenario`。第 6 轮加：收藏（`localStorage['ai-studio-fav-examples']`，卡片右上角星标，`收藏 N` 按钮切「只看收藏」）、`手气不错` 随机按钮（从当前筛选结果随机挑一个）、`Esc` 关闭、footer 按条件显示「清空筛选」 |
-| `PromptComposer.vue` | 提示词区、负向提示词折叠、快捷比例、风格胶囊、扣费预估、Ctrl+Enter 提交；第 6 轮加：`灵感`（随机填一条场景化示例句）、`润色`（本地规则补画质/结构关键词并前置风格）、`历史`（`localStorage['ai-studio-prompt-history']`，最多 10 条，提交时记录，可清空）、字数 `n/1000` + `maxlength=1000`、聚焦/拖拽时外层 `.composer-glow`/`.composer-drop`、整块可接收拖拽 |
-| `JobCard.vue` | 任务卡：进度 / 失败原因 / 重试 / 取消 / 下载 / 复制 / 用作参考 / 设为首尾帧 / 文档预览；第 6 轮起成功图片可点击、hover 操作栏有 `大图` 按钮，发 `preview(job)` |
+| `PromptComposer.vue` | 提示词区、负向提示词折叠、快捷比例、风格胶囊、扣费预估、Ctrl+Enter 提交；第 6 轮加：`灵感`（随机填一条场景化示例句）、`润色`（本地规则补画质/结构关键词并前置风格）、`历史`（`localStorage['ai-studio-prompt-history']`，最多 10 条，提交时记录，可清空）、字数 `n/1000` + `maxlength=1000`、聚焦/拖拽时外层 `.composer-glow`/`.composer-drop`、整块可接收拖拽；第 9 轮加：`示例`（下拉展示当前类型示例句库，点击填入）、`清空`（一键清空提示词/负向词/风格） |
+| `JobCard.vue` | 任务卡：进度 / 失败原因 / 重试 / 取消 / 下载 / 复制 / 用作参考 / 设为首尾帧 / 文档预览；第 6 轮起成功图片可点击、hover 操作栏有 `大图` 按钮，发 `preview(job)`；第 9 轮加：任务 ID（短 8 位 + 点击复制完整 id）、复制提示词按钮、收藏（发 `toggleFav`，父组件写 `localStorage['ai-studio-fav-jobs']`，星标 `fill-warn`） |
+| `StoryboardPanel.vue` | Agent 分镜：brief → `api.plan` 拆镜头 → 逐镜头可编辑；第 9 轮加：画面预览占位（序号 + 比例）、时长 `spinbutton`（1–30s）、上移/下移（首尾禁用）、删除（至少保留 1 个）、`添加镜头`（复用末镜头时长与模型）；增删排序后 `renumber()` 重排 `index`，提交仍逐镜头各建一个 job（`parent_job_id` 关联），不整体提交 |
 | `AssetPanel.vue` | 资产库：tab + 搜索；点图发 `preview(asset)`，hover 有「看大图 / 设为参考 / 删除」 |
 | `CommandPalette.vue` | 第 6 轮新增：`Ctrl+K` 命令面板（`Teleport to body`，`z-[95]`，`.palette-panel` 光晕）。三组：8 个场景切换、快捷操作（打开示例库 / 手气不错 / 聚焦提示词 / 切 Agent 或自由创作 / 新建项目 / 刷新全部 / 充值流水 / admin 进后台）、11 个模型切换；↑↓ Enter Esc，实时过滤；事件 `scene/model/library/random/focus-prompt/refresh/new-project` |
 | `Lightbox.vue` | 第 6 轮新增：全屏大图/视频预览（`z-[100]`，`bg-black/90 backdrop-blur-sm`）。props `open/items/index`，emits `update:open/update:index/useRef`；← → 切换、空格/点击缩放 1.6×、Esc 关闭、底部提示词 + 放大/用作参考/下载/复制链接/原图 + 缩略图胶片条；图片加载失败显示「原文件打不开」 |
@@ -376,13 +378,13 @@ C:\aistudio
 
 | 用户名 | 密码 | 角色 | 积分 | 备注 |
 | --- | --- | --- | --- | --- |
-| `demo` | `demo123456` | admin | 2285 | 演示主账号，ID 固定 `local-user`，承接最早的项目与任务（第 6 轮 2295→2290、第 7 轮验收提交 1 个本地模拟图像任务再扣 5 分：2290→2285） |
+| `demo` | `demo123456` | admin | 2265 | 演示主账号，ID 固定 `local-user`，承接最早的项目与任务（第 6 轮 2295→2290、第 7 轮 2290→2285、第 9 轮验收图像 -5 + 视频 -15：2285→2265） |
 | `visual` | （第 2 轮建的验收号） | user | 295 | 界面验收留存的资产 |
 | `tester281` | — | user | 300 | 第 3 轮后台测试号（调过积分后已还原） |
 
 ---
 
-## 12. 迭代历史（8 轮，已全部完成并验收）
+## 12. 迭代历史（9 轮，已全部完成并验收）
 
 1. **第 1 轮 · 工作台本体**：Go 后端（11 个模型、适配器、Redis 队列、ffmpeg、SSE）+ Vue3 深色三栏工作台 + 图像/视频/文档三类任务 + 8 场景 24 模板 + Agent 分镜 + 积分扣费 + 资产库；Windows 本地装好 Go/Node/MySQL/Redis/ffmpeg，写了启动脚本与 README/AGENTS。
 2. **第 2 轮 · 注册登录 + 积分体系**：`ai_users`、bcrypt、HMAC 令牌、邀请赠送、积分流水、充值套餐、`PointsPanel`、`AuthView`。
@@ -407,6 +409,13 @@ C:\aistudio
    - 首页 `HomeView.vue` + 5 个子组件：电影级 `HomeHero`（英文主标题 `Create Without Limits.` + 16:9 大图 + 8 场景胶片条，选中金紫描边发光）、`HomeStats`（真实统计 + 最近使用，数据来自 `api.jobs({limit:60})`）、`StudioEntries`（四创作入口，各具独立配色）、`TemplateCarousel`（精选模板横滚 + 收藏 + 一键套用）、`RecentWorks`（最近创作画廊 + 灯箱 + 空态）。
    - 交互：场景切换 / 四入口跳转 / Hero 套用 / 模板一键套用全部映射到 `pendingEntry`，`Workbench.bootstrap()` 后消费一次并清空，保持 `activeSceneId` 与现有业务逻辑一致；「探索模板」走页面内锚点滚动。
    - 修复：`HomeView` 根容器 `w-screen`（100vw 含滚动条）在有垂直滚动条时造成 8px 横向溢出 → 改 `w-full`。
+9. **第 9 轮 · 图片/视频创作工作台专业级升级（纯前端，后端零改动，任务状态机不动）**：
+   - 统一工作台：左栏折叠（`PanelLeftClose`/工具条「展开模型」）、右栏折叠（`PanelRightClose`/「展开资产」）、全屏（`requestFullscreen` + `fullscreenchange` 同步，失败 catch 提示）、生成历史抽屉（右滑出倒序列表，状态点/类型/模型/提示词/时间，点成功项可预览）。桌面 md/xl 断点折叠，窄屏沿用 `drawer`。
+   - 提示词编辑器：`示例`（按图像/视频/文档三套示例句库下拉，点击填入）、`清空`（一键清空提示词/负向词/风格）。
+   - 任务卡：任务 ID（短 8 位 `#xxxxxxxx` + 点击复制完整 id）、复制提示词、收藏（`localStorage['ai-studio-fav-jobs']`，工具条星标「只看收藏」筛选 + 计数）。
+   - 分镜编辑器：画面预览占位（序号 + 比例）、时长 `spinbutton`（1–30s）、上移/下移（首尾禁用）、删除（至少保留 1 个）、`添加镜头`；增删排序后 `renumber()` 重排 `index`，提交仍逐镜头各建一个 job（`parent_job_id` 关联），不整体提交。
+   - 硬约束落实：进度继续用后端真实 `job.progress`（mock 5%→100% 递增，不伪造）；`seed`（非 comfy）、镜头运动 `motion`、`生成变体` 因后端不支持不做死参数；任务 ID/排队/取消/重试/失败状态全部沿用现有 `store.jobs` 与 SSE，不破坏 `queued→running→succeeded|failed|blocked` 状态机。
+   - 验收：图像（mock 扣 5）、视频（mock 扣 15、真实进度 55%→完成、播放器）、模型切换、参数按 capabilities 动态渲染、收藏/历史/分镜增删排序/桌面折叠全部实测通过；`npm run typecheck` + `npm run build` 通过。
 
 ---
 
@@ -439,6 +448,7 @@ C:\aistudio
 25. **`window.prompt` 会卡死内置浏览器的自动化**：点「新建项目」这类走 `window.prompt` 的按钮，原生对话框弹出后渲染进程挂起，`evaluate`/`click`/`getState`/`reload` 全部 `DEADLINE_EXCEEDED`，且 `getTab` 快照失败、`sendCdpCommand('Page.handleJavaScriptDialog')` 报 `Not attached to an active page`，几乎没有干净的恢复入口（`Tab.close()` 绑定失效、`Target.getTargets` 返回空）。→ 验收前先用 `evaluate` 覆盖 `window.prompt = () => '名称'` 再点（覆盖后不弹原生框）；更稳妥是直接 `evaluate` 里 `fetch` 调 API 完成「新建项目」这类动作，绕开 prompt；若已卡死，只能新开 tab 继续、让用户手动点掉旧 tab 的对话框。本项目「新建项目」建议后续换成页面内弹层，别用 `prompt`。
 26. **`start-all.ps1` 在 PowerShell 5.1 下 Redis 启动会报错**：`Start-Process ... -ArgumentList '--port','6379','--save',''` 里的空字符串 `''` 触发 `Cannot validate argument on parameter 'ArgumentList'`，整脚本一键跑不起来。→ 手动分步启动：Redis 去掉 `--save ''`（`Start-Process redis-server.exe -ArgumentList '--port','6379' ...`）、后端 exe、前端 `cmd /c npm run dev`（命令见 §15 与 §12 第 8 轮）。
 27. **页面级根容器 `w-screen`（=100vw）在有垂直滚动条时会横向溢出约 8px**（Windows 上 100vw 含滚动条宽）：`documentElement.scrollWidth > clientWidth`。→ 页面级根容器用 `w-full` 而非 `w-screen`（`HomeView` 已改）；固定全屏的 `Workbench`/`AdminView` 因 `overflow-hidden` 不滚动可保留 `w-screen`。
+28. **内置浏览器（headless）里 `requestFullscreen()` 会失败**（`document.fullscreenElement` 始终为 null，Promise reject）。→ 全屏按钮用 `requestFullscreen().catch(() => ui.info(...))` 兜底 + `fullscreenchange` 事件同步状态，代码本身没问题，真实浏览器里正常；验收全屏时别把「无法进入全屏」当成 bug。
 
 ---
 

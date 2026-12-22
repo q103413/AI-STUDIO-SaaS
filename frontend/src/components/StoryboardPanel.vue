@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Clapperboard, Loader2, Play, Sparkles, Wand2 } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, Clapperboard, Loader2, Play, Plus, Sparkles, Trash2, Wand2 } from 'lucide-vue-next'
 import { api } from '@/api'
 import type { AIModel, Plan, Shot } from '@/types'
 import { useUiStore } from '@/stores/ui'
@@ -48,6 +48,53 @@ function generateAll() {
 function updateShot(i: number, text: string) {
   if (!plan.value) return
   plan.value.shots[i].prompt = text
+}
+
+function renumber() {
+  if (!plan.value) return
+  plan.value.shots.forEach((s, i) => {
+    s.index = i + 1
+  })
+}
+
+function addShot() {
+  if (!plan.value) return
+  const last = plan.value.shots[plan.value.shots.length - 1]
+  plan.value.shots.push({
+    index: plan.value.shots.length + 1,
+    title: `镜头 ${plan.value.shots.length + 1}`,
+    prompt: '',
+    duration: last?.duration ?? 5,
+    model_id: plan.value.model_id,
+    ratio: ratio.value,
+  })
+}
+
+function removeShot(i: number) {
+  if (!plan.value) return
+  if (plan.value.shots.length <= 1) {
+    ui.err('至少保留一个镜头')
+    return
+  }
+  plan.value.shots.splice(i, 1)
+  renumber()
+}
+
+function moveShot(i: number, dir: -1 | 1) {
+  if (!plan.value) return
+  const j = i + dir
+  if (j < 0 || j >= plan.value.shots.length) return
+  const shots = plan.value.shots
+  const tmp = shots[i]
+  shots[i] = shots[j]
+  shots[j] = tmp
+  renumber()
+}
+
+function updateDuration(i: number, val: number) {
+  if (!plan.value) return
+  const v = Math.max(1, Math.min(30, Math.round(val) || 5))
+  plan.value.shots[i].duration = v
 }
 </script>
 
@@ -100,21 +147,72 @@ function updateShot(i: number, text: string) {
         :key="shot.index"
         class="flex gap-2 items-start rounded-xl border border-line/70 bg-ink-850/60 p-2"
       >
-        <span class="w-5 h-5 rounded-md bg-brand/15 text-brand-soft text-[10px] grid place-items-center shrink-0 mt-0.5">
-          {{ shot.index }}
-        </span>
+        <!-- 画面预览占位（真实画面由逐镜头生成产出） -->
+        <div
+          class="w-[76px] h-[48px] shrink-0 rounded-md border border-line/70 bg-ink-950/60 grid place-items-center relative overflow-hidden"
+        >
+          <Clapperboard class="w-4 h-4 text-faint" />
+          <span class="absolute top-0.5 left-1 text-[9px] text-faint tabular-nums">S{{ shot.index }}</span>
+          <span class="absolute bottom-0.5 right-1 text-[9px] text-faint/80 tabular-nums">{{ shot.ratio }}</span>
+        </div>
         <div class="flex-1 min-w-0">
-          <p class="text-[11px] text-muted mb-1 flex items-center gap-1">
-            <Sparkles class="w-3 h-3 text-faint" />{{ shot.title }} · {{ shot.duration }}s
-          </p>
+          <div class="flex items-center gap-1.5 mb-1">
+            <span class="w-5 h-5 rounded-md bg-brand/15 text-brand-soft text-[10px] grid place-items-center shrink-0">
+              {{ shot.index }}
+            </span>
+            <p class="text-[11px] text-muted flex-1 truncate flex items-center gap-1">
+              <Sparkles class="w-3 h-3 text-faint shrink-0" />{{ shot.title }}
+            </p>
+            <label class="flex items-center gap-1 text-[10px] text-faint shrink-0">
+              时长
+              <input
+                type="number"
+                :value="shot.duration"
+                min="1"
+                max="30"
+                class="input-base h-6 w-12 px-1 text-[11px] text-center tabular-nums"
+                @change="updateDuration(i, Number(($event.target as HTMLInputElement).value))"
+              />
+              s
+            </label>
+          </div>
           <textarea
             :value="shot.prompt"
             rows="2"
             class="w-full bg-transparent text-[12px] text-txt leading-relaxed resize-none focus:outline-none"
+            placeholder="补充这个镜头的画面描述…"
             @input="updateShot(i, ($event.target as HTMLTextAreaElement).value)"
           />
         </div>
+        <div class="flex flex-col gap-0.5 shrink-0">
+          <button
+            class="w-6 h-6 grid place-items-center rounded text-faint hover:text-txt hover:bg-ink-700 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+            title="上移"
+            :disabled="i === 0"
+            @click="moveShot(i, -1)"
+          >
+            <ArrowUp class="w-3.5 h-3.5" />
+          </button>
+          <button
+            class="w-6 h-6 grid place-items-center rounded text-faint hover:text-txt hover:bg-ink-700 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+            title="下移"
+            :disabled="i === plan.shots.length - 1"
+            @click="moveShot(i, 1)"
+          >
+            <ArrowDown class="w-3.5 h-3.5" />
+          </button>
+          <button
+            class="w-6 h-6 grid place-items-center rounded text-faint hover:text-bad hover:bg-ink-700 transition-colors"
+            title="删除镜头"
+            @click="removeShot(i)"
+          >
+            <Trash2 class="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
+      <button class="btn-ghost h-8 w-full text-[11px] mt-0.5" @click="addShot">
+        <Plus class="w-3 h-3" />添加镜头
+      </button>
     </div>
   </div>
 </template>

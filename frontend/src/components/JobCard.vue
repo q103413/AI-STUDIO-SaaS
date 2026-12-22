@@ -13,6 +13,7 @@ import {
   Maximize2,
   RotateCcw,
   ShieldAlert,
+  Star,
   Timer,
   Video as VideoIcon,
 } from 'lucide-vue-next'
@@ -20,12 +21,13 @@ import type { Job } from '@/types'
 import { STATUS_META, PROVIDER_LABEL } from '@/stores/workbench'
 import { useUiStore } from '@/stores/ui'
 
-const props = defineProps<{ job: Job }>()
+const props = defineProps<{ job: Job; fav?: boolean }>()
 const emit = defineEmits<{
   (e: 'cancel', id: string): void
   (e: 'retry', id: string): void
   (e: 'useRef', url: string): void
   (e: 'preview', job: Job): void
+  (e: 'toggleFav', id: string): void
 }>()
 
 const ui = useUiStore()
@@ -124,6 +126,26 @@ async function copyLink(url: string) {
   }
 }
 
+const shortId = computed(() => props.job.id.slice(0, 8))
+
+async function copyId() {
+  try {
+    await navigator.clipboard.writeText(props.job.id)
+    ui.ok('任务 ID 已复制')
+  } catch {
+    ui.err('复制失败')
+  }
+}
+
+async function copyPrompt() {
+  try {
+    await navigator.clipboard.writeText(props.job.prompt)
+    ui.ok('提示词已复制')
+  } catch {
+    ui.err('复制失败')
+  }
+}
+
 function cancel() {
   busy.value = true
   emit('cancel', props.job.id)
@@ -148,7 +170,22 @@ function cancel() {
       </span>
       <span class="text-[11px] font-medium" :class="meta.tone">{{ meta.label }}</span>
       <span class="text-[11px] text-faint truncate">{{ job.model_name || job.model_id }}</span>
+      <button
+        class="text-[10px] text-faint/80 hover:text-aqua tabular-nums shrink-0 transition-colors"
+        title="点击复制任务 ID"
+        @click="copyId"
+      >
+        #{{ shortId }}
+      </button>
       <span class="ml-auto text-[10px] text-faint flex items-center gap-1 shrink-0">
+        <button
+          class="shrink-0 grid place-items-center w-5 h-5 -mr-1 rounded transition-colors"
+          :class="props.fav ? 'text-warn' : 'text-faint/60 hover:text-warn'"
+          title="收藏 / 取消收藏"
+          @click="emit('toggleFav', props.job.id)"
+        >
+          <Star class="w-3.5 h-3.5" :class="props.fav ? 'fill-warn' : ''" />
+        </button>
         <component :is="isDoc ? FileText : isVideo ? VideoIcon : ImageIcon" class="w-3 h-3" />
         {{ PROVIDER_LABEL[job.provider] ?? job.provider }}
         <span class="mx-0.5">·</span>
@@ -305,7 +342,12 @@ function cancel() {
 
     <!-- 提示词与操作 -->
     <div class="px-3 py-2.5 flex flex-col gap-2">
-      <p class="text-[12px] leading-relaxed text-muted line-clamp-2" :title="job.prompt">{{ job.prompt }}</p>
+      <div class="flex items-start gap-1.5">
+        <p class="flex-1 text-[12px] leading-relaxed text-muted line-clamp-2" :title="job.prompt">{{ job.prompt }}</p>
+        <button class="btn-ghost h-6 w-6 shrink-0 grid place-items-center" title="复制提示词" @click="copyPrompt">
+          <Copy class="w-3 h-3" />
+        </button>
+      </div>
       <div v-if="chips.length" class="flex flex-wrap gap-1">
         <span v-for="c in chips" :key="c" class="chip">{{ c }}</span>
       </div>

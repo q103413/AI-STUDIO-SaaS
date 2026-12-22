@@ -4,15 +4,23 @@ import {
   ArrowUpDown,
   ChevronUp,
   FileText,
+  History,
   Image as ImageIcon,
   Layers,
   LayoutGrid,
   Lightbulb,
   Loader2,
+  Maximize2,
   Megaphone,
+  Minimize2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Search,
   Shuffle,
   Sparkles,
+  Star,
   Video as VideoIcon,
   Wand2,
   X,
@@ -32,7 +40,7 @@ import AssetPanel from '@/components/AssetPanel.vue'
 import StoryboardPanel from '@/components/StoryboardPanel.vue'
 import WelcomeBanner from '@/components/WelcomeBanner.vue'
 import Achievements from '@/components/Achievements.vue'
-import { useWorkbenchStore } from '@/stores/workbench'
+import { STATUS_META, useWorkbenchStore } from '@/stores/workbench'
 import { useSseStore } from '@/stores/sse'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
@@ -53,6 +61,13 @@ const submitting = ref(false)
 const composer = ref<InstanceType<typeof PromptComposer> | null>(null)
 // 窄屏（<md / <xl）用抽屉替代常驻侧栏，避免左右栏被整体隐藏后无法操作
 const drawer = ref<'left' | 'right' | null>(null)
+/** 桌面端侧栏折叠（仅桌面端生效；窄屏走 drawer 抽屉） */
+const leftCollapsed = ref(false)
+const rightCollapsed = ref(false)
+/** 全屏模式 */
+const fullscreen = ref(false)
+/** 生成历史抽屉 */
+const historyOpen = ref(false)
 const announceOpen = ref(true)
 /** 当前场景（顶部大图与场景库共用一个，保证两边同步） */
 const activeSceneId = computed(() => store.activeSceneId)
@@ -78,6 +93,41 @@ function onLibraryApply(item: ExampleItem) {
 
 function toggleDrawer(which: 'left' | 'right') {
   drawer.value = drawer.value === which ? null : which
+}
+
+function toggleLeft() {
+  leftCollapsed.value = !leftCollapsed.value
+}
+
+function toggleRight() {
+  rightCollapsed.value = !rightCollapsed.value
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) {
+    void document.exitFullscreen()
+  } else {
+    void document.documentElement.requestFullscreen().catch(() => ui.info('无法进入全屏', '浏览器可能限制了全屏请求'))
+  }
+}
+
+function onFullscreenChange() {
+  fullscreen.value = !!document.fullscreenElement
+}
+
+function toggleHistory() {
+  historyOpen.value = !historyOpen.value
+}
+
+function openHistoryItem(job: Job) {
+  historyOpen.value = false
+  if (job.status === 'succeeded' && job.result_url && job.task_type !== 'doc') {
+    onJobPreview(job)
+  } else if (job.status === 'succeeded' && job.task_type === 'doc') {
+    ui.info('文档已生成', `${job.model_name ?? job.model_id} · 可在画布卡片中打开`)
+  } else {
+    ui.info('任务状态', `${STATUS_META[job.status]?.label ?? job.status} · ${job.model_name ?? job.model_id}`)
+  }
 }
 
 const model = computed(() => store.selectedModel)
@@ -253,6 +303,34 @@ const filters: { key: 'all' | 'image' | 'video' | 'doc'; label: string }[] = [
 ]
 
 /* ---------- 画布：关键词搜索 / 排序 / 滚动 ---------- */
+const FAV_JOBS_KEY = 'ai-studio-fav-jobs'
+
+function loadFavJobs(): Set<string> {
+  try {
+    const raw = localStorage.getItem(FAV_JOBS_KEY)
+    const arr = raw ? JSON.parse(raw) : []
+    return new Set(Array.isArray(arr) ? arr.filter((x) => typeof x === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+const favJobs = ref<Set<string>>(loadFavJobs())
+const favOnly = ref(false)
+
+function toggleFav(id: string) {
+  const next = new Set(favJobs.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  favJobs.value = next
+  try {
+    localStorage.setItem(FAV_JOBS_KEY, JSON.stringify([...next]))
+  } catch {
+    /* ignore */
+  }
+  ui.info(next.has(id) ? '已收藏' : '已取消收藏')
+}
+
 const jobQuery = ref('')
 const sortAsc = ref(false)
 const showTop = ref(false)
@@ -266,12 +344,26 @@ const visibleJobs = computed(() => {
       `${j.prompt} ${j.model_name ?? ''} ${j.model_id} ${j.status} ${j.task_type}`.toLowerCase().includes(kw),
     )
   }
+  if (favOnly.value) list = list.filter((j) => favJobs.value.has(j.id))
   return [...list].sort((a, b) => {
     const ta = new Date(a.created_at).getTime()
     const tb = new Date(b.created_at).getTime()
     return sortAsc.value ? ta - tb : tb - ta
   })
 })
+
+const historyJobs = computed(() =>
+  [...store.jobs].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()),
+)
+
+function formatTime(iso: string) {
+  const d = new Date(iso)
+  const diff = Date.now() - d.getTime()
+  if (diff < 60000) return '刚刚'
+  if (diff < 3600000) return `${Math.floor(diff / 60000)} 分钟前`
+  if (diff < 86400000) return `${Math.floor(diff / 3600000)} 小时前`
+  return d.toLocaleDateString('zh-CN')
+}
 
 function onCanvasScroll(e: Event) {
   showTop.value = (e.target as HTMLElement).scrollTop > 320
@@ -436,8 +528,14 @@ function onGlobalKey(e: KeyboardEvent) {
   }
 }
 
-onMounted(() => window.addEventListener('keydown', onGlobalKey))
-onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKey))
+onMounted(() => {
+  window.addEventListener('keydown', onGlobalKey)
+  document.addEventListener('fullscreenchange', onFullscreenChange)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKey)
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
+})
 
 /* ---------- 场景模板套用 ---------- */
 async function onApplyScenario(p: { scenario: Scenario; template: ScenarioTemplate; kind: TaskType }) {
@@ -494,14 +592,14 @@ function onHeroOpenTemplates(id: string) {
       <aside
         class="flex-col border-r border-line/80 bg-ink-900/95 backdrop-blur-xl shrink-0
           w-[318px] max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-40 max-md:w-[86%] max-md:shadow-2xl"
-        :class="drawer === 'left' ? 'drawer-open' : 'hidden md:flex'"
+        :class="drawer === 'left' ? 'drawer-open' : leftCollapsed ? 'hidden' : 'hidden md:flex'"
       >
         <div class="md:hidden flex items-center justify-between px-3 h-10 border-b border-line/70 shrink-0">
           <span class="section-title">模型与参数</span>
           <button class="btn-icon" @click="drawer = null"><X class="w-4 h-4" /></button>
         </div>
-        <div class="p-3 border-b border-line/70">
-          <div class="flex rounded-xl bg-ink-850 p-1 border border-line/70">
+        <div class="p-3 border-b border-line/70 flex items-center gap-2">
+          <div class="flex-1 flex rounded-xl bg-ink-850 p-1 border border-line/70">
             <button
               class="flex-1 h-8 rounded-lg text-[12px] transition-all flex items-center justify-center gap-1.5"
               :class="store.mode === 'free' ? 'bg-brand/20 text-brand-soft shadow-[0_0_0_1px_rgba(124,92,255,.3)]' : 'text-muted hover:text-txt'"
@@ -517,6 +615,9 @@ function onHeroOpenTemplates(id: string) {
               <Layers class="w-3.5 h-3.5" />Agent 分镜
             </button>
           </div>
+          <button class="hidden md:grid btn-icon w-8 h-8 shrink-0" title="收起模型面板" @click="toggleLeft">
+            <PanelLeftClose class="w-4 h-4" />
+          </button>
         </div>
 
         <div class="p-3 border-b border-line/70">
@@ -634,6 +735,50 @@ function onHeroOpenTemplates(id: string) {
               <ArrowUpDown class="w-3 h-3" />{{ sortAsc ? '最早' : '最新' }}
             </button>
             <button
+              class="h-7 px-2 rounded-lg border bg-ink-850/70 flex items-center gap-1 transition-colors"
+              :class="
+                favOnly
+                  ? 'border-warn/60 text-warn'
+                  : 'border-line/80 text-muted hover:border-line2 hover:text-txt'
+              "
+              :title="favOnly ? '只看收藏，点击查看全部' : '只看收藏的作品'"
+              @click="favOnly = !favOnly"
+            >
+              <Star class="w-3 h-3" :class="favOnly ? 'fill-warn' : ''" />收藏
+              <span v-if="favJobs.size" class="text-[10px] tabular-nums">{{ favJobs.size }}</span>
+            </button>
+            <button
+              v-if="leftCollapsed"
+              class="hidden md:flex h-7 px-2 rounded-lg border border-line bg-ink-800/70 text-muted hover:text-txt items-center gap-1 transition-colors"
+              title="展开模型面板"
+              @click="toggleLeft"
+            >
+              <PanelLeftOpen class="w-3 h-3" />模型
+            </button>
+            <button
+              v-if="rightCollapsed"
+              class="hidden xl:flex h-7 px-2 rounded-lg border border-line bg-ink-800/70 text-muted hover:text-txt items-center gap-1 transition-colors"
+              title="展开资产面板"
+              @click="toggleRight"
+            >
+              <PanelRightOpen class="w-3 h-3" />资产
+            </button>
+            <button
+              class="h-7 px-2 rounded-lg border bg-ink-800/70 text-muted hover:text-aqua hover:border-aqua/40 flex items-center gap-1 transition-colors"
+              :class="historyOpen ? 'border-aqua/60 text-aqua' : 'border-line'"
+              title="生成历史"
+              @click="toggleHistory"
+            >
+              <History class="w-3 h-3" />历史
+            </button>
+            <button
+              class="h-7 px-2 rounded-lg border border-line bg-ink-800/70 text-muted hover:text-txt flex items-center gap-1 transition-colors"
+              :title="fullscreen ? '退出全屏' : '全屏模式'"
+              @click="toggleFullscreen"
+            >
+              <component :is="fullscreen ? Minimize2 : Maximize2" class="w-3 h-3" />
+            </button>
+            <button
               class="md:hidden h-7 px-2 rounded-lg border border-line bg-ink-800/70 text-muted flex items-center gap-1"
               @click="toggleDrawer('left')"
             >
@@ -665,10 +810,12 @@ function onHeroOpenTemplates(id: string) {
             <div v-for="job in visibleJobs" :key="job.id" class="mb-4 break-inside-avoid">
               <JobCard
                 :job="job"
+                :fav="favJobs.has(job.id)"
                 @cancel="onCancel"
                 @retry="onRetry"
                 @use-ref="onUseRef"
                 @preview="onJobPreview"
+                @toggle-fav="toggleFav"
               />
             </div>
           </div>
@@ -746,11 +893,17 @@ function onHeroOpenTemplates(id: string) {
       <aside
         class="flex-col border-l border-line/80 bg-ink-900/95 backdrop-blur-xl shrink-0
           w-[292px] max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:w-[86%] max-xl:shadow-2xl"
-        :class="drawer === 'right' ? 'drawer-open' : 'hidden xl:flex'"
+        :class="drawer === 'right' ? 'drawer-open' : rightCollapsed ? 'hidden' : 'hidden xl:flex'"
       >
         <div class="xl:hidden flex items-center justify-between px-3 h-10 border-b border-line/70 shrink-0">
           <span class="section-title">资产库</span>
           <button class="btn-icon" @click="drawer = null"><X class="w-4 h-4" /></button>
+        </div>
+        <div class="hidden xl:flex items-center justify-between px-3 h-10 border-b border-line/70 shrink-0">
+          <span class="section-title">资产库</span>
+          <button class="btn-icon" title="收起资产面板" @click="toggleRight">
+            <PanelRightClose class="w-4 h-4" />
+          </button>
         </div>
         <AssetPanel
           :assets="store.assets"
@@ -789,6 +942,64 @@ function onHeroOpenTemplates(id: string) {
       :items="lightboxItems"
       @use-ref="onUseRef"
     />
+
+    <!-- 生成历史抽屉 -->
+    <Teleport to="body">
+      <div v-if="historyOpen" class="fixed inset-0 z-[90]">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="historyOpen = false" />
+        <aside
+          class="absolute inset-y-0 right-0 w-[360px] max-w-[92vw] bg-ink-900 border-l border-line2 shadow-2xl flex flex-col animate-pop"
+        >
+          <div class="flex items-center justify-between px-4 h-14 border-b border-line/70 shrink-0">
+            <div class="flex items-center gap-2">
+              <History class="w-4 h-4 text-aqua" />
+              <span class="text-[14px] font-semibold">生成历史</span>
+              <span class="text-[11px] text-faint tabular-nums">{{ store.jobs.length }} 条</span>
+            </div>
+            <button class="btn-icon" title="关闭" @click="historyOpen = false"><X class="w-4 h-4" /></button>
+          </div>
+
+          <div v-if="store.jobs.length" class="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2">
+            <button
+              v-for="job in historyJobs"
+              :key="job.id"
+              class="text-left rounded-xl border border-line/70 bg-ink-850/60 p-3 hover:border-brand/40 transition-colors"
+              @click="openHistoryItem(job)"
+            >
+              <div class="flex items-center gap-2">
+                <span class="relative flex w-1.5 h-1.5 shrink-0">
+                  <span
+                    v-if="job.status === 'queued' || job.status === 'running'"
+                    class="absolute inline-flex w-full h-full rounded-full opacity-75 animate-ping"
+                    :class="(STATUS_META[job.status] ?? STATUS_META.queued).dot"
+                  />
+                  <span class="relative inline-flex w-1.5 h-1.5 rounded-full" :class="(STATUS_META[job.status] ?? STATUS_META.queued).dot" />
+                </span>
+                <span class="text-[11.5px] font-medium" :class="(STATUS_META[job.status] ?? STATUS_META.queued).tone">
+                  {{ (STATUS_META[job.status] ?? STATUS_META.queued).label }}
+                </span>
+                <component
+                  :is="job.task_type === 'video' ? VideoIcon : job.task_type === 'doc' ? FileText : ImageIcon"
+                  class="w-3 h-3 text-faint"
+                />
+                <span class="text-[11px] text-faint truncate flex-1">{{ job.model_name || job.model_id }}</span>
+              </div>
+              <p class="mt-1.5 text-[11.5px] text-muted leading-relaxed line-clamp-2">{{ job.prompt }}</p>
+              <div class="mt-1.5 flex items-center gap-2 text-[10px] text-faint tabular-nums">
+                <span>{{ formatTime(job.created_at) }}</span>
+                <span v-if="job.error_msg" class="text-bad truncate flex-1">{{ job.error_msg }}</span>
+              </div>
+            </button>
+          </div>
+          <div v-else class="flex-1 grid place-items-center text-center p-6">
+            <div>
+              <History class="w-8 h-8 text-faint mx-auto mb-2" />
+              <p class="text-[13px] text-muted">还没有生成记录</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </Teleport>
 
     <!-- 成就墙：我的创作 -->
     <Achievements />
