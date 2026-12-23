@@ -37,7 +37,7 @@ const tools = [
   ['canvas', '无限画布', '排版、蒙版与图层', PenTool, '绘图 Canvas'],
   ['director', '导演台', '拆解剧本与预演分镜', Clapperboard, '分镜 Director'],
   ['agent', '创作工作流', '组合节点与运行任务', Workflow, '编排 Agent'],
-  ['modelstudio', '3D 模型', '预览模型与材质', Box, 'GLB OBJ Model'],
+  ['modelstudio', '3D 模型', '拆解六款产品，调色布光', Box, 'GLB OBJ Model'],
   ['gaussian', '3D 世界', '漫游高斯泼溅场景', Orbit, 'Gaussian Splatting'],
   ['multimodal', '多模态实验室', '图像与音视频分析示例', Scan, 'Lab'],
   ['astra', 'Astra 对话', '体验创作问答', Sparkles, '聊天 chat'],

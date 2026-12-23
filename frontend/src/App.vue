@@ -52,11 +52,12 @@ onMounted(async () => {
     auth.ready = true
   }
   const [destination, recipe] = location.hash.slice(1).split('?')
-  if(['demo','motion','board'].includes(destination)){
+  if(['demo','motion','board','models'].includes(destination)){
     if(destination==='motion')ui.motionRecipe=recipe||''
     history.replaceState(null, '', location.pathname + location.search)
     if(!auth.authed) auth.visit()
     if(destination==='motion'||destination==='board')ui.view=destination
+    if(destination==='models')ui.view='modelstudio'
   }
   ui.loadSite()
 })
