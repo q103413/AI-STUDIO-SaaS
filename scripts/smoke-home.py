@@ -107,19 +107,33 @@ def verify(base: str, screenshots: Path | None) -> None:
         page.reload(wait_until="domcontentloaded")
         assert "赤日远征" in page.locator("#inspiration dialog[open] h2").inner_text()
         click("关闭预览")
-        for width in (1024, 768, 390, 360, 320):
+        for width in (1366, 1024, 1001, 856, 768, 701, 700, 390, 360, 320):
             page.set_viewport_size({"width": width, "height": 844})
             check_width()
+            buttons = page.locator(".studio-top nav [data-tool]:visible")
+            assert buttons.count() == 12
+            overflow = buttons.evaluate_all(
+                "bs => bs.filter(b=>b.scrollWidth>b.clientWidth+1).map(b=>[b.dataset.tool,b.scrollWidth,b.clientWidth])"
+            )
+            assert not overflow, (width, overflow)
             if width == 390:
                 page.evaluate("window.scrollTo(0,0)")
                 page.wait_for_timeout(500)
                 snap("home-mobile")
-                assert page.locator(".hub nav button:visible").count() == 4
-                click("全部工具")
-                assert page.locator(".hub nav button:visible").count() == 12
-                click("收起工具")
                 page.locator(".mobile-nav button").nth(2).click()
                 page.locator(".mobile-nav button").first.click()
+        page.locator('[data-tool="director"]').click()
+        page.locator('[data-tool="director"][aria-current="page"]').wait_for()
+        assert page.locator(".studio-top nav button:visible").count() == 9
+        page.locator('[data-tool="modelstudio"]').click()
+        page.locator(".floatbar").wait_for()
+        page.locator('[data-tool="modelstudio"][aria-current="page"]').wait_for()
+        page.locator(".launch").click()
+        page.get_by_placeholder("找到创作工具…").fill("3d模型")
+        assert page.locator(".choices article").count() == 1
+        page.keyboard.press("Escape")
+        click("返回首页")
+        page.locator(".hub nav").wait_for()
         click("返回登录页")
         page.get_by_text("免登录进入演示空间", exact=False).first.wait_for()
         page.get_by_text("免登录进入演示空间", exact=False).first.click()

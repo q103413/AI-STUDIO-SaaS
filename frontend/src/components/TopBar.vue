@@ -157,14 +157,13 @@ async function logout() {
 </script>
 
 <template>
-  <header class="studio-top relative z-20 flex items-center gap-1.5 md:gap-3 px-2 md:px-5 h-16 shrink-0 border-b border-line/80 bg-ink-900/70 backdrop-blur-xl">
-
-
-    <StudioSwitch/>
+  <header class="studio-top relative z-20 shrink-0 border-b border-line/80 bg-ink-900/70">
+    <StudioSwitch>
+    <template #context>
     <button v-if="ui.view==='home'" class="poster-nav max-lg:!hidden" @click="jump('models-hub')">模型中心</button>
     <button v-if="ui.view==='home'" class="poster-nav max-lg:!hidden" @click="jump('inspiration')">灵感发现</button>
-    <button v-if="ui.view==='home'" class="poster-nav"  @click="poster?.show()"><Sparkles :size="16"/>海报工坊</button>
-    <div v-if="isProject" class="flex items-center gap-1 min-w-0">
+    <button v-if="ui.view==='home'" class="poster-nav poster-tool" title="海报工坊" aria-label="海报工坊" @click="poster?.show()"><Sparkles :size="16"/><span>海报工坊</span></button>
+    <div v-if="isProject" class="project-nav flex items-center gap-1 min-w-0">
       <select aria-label="当前项目" :value="store.currentProjectId"
         class="input-base h-9 px-2 sm:px-3 bg-ink-850 w-[96px] sm:w-auto sm:max-w-[142px] min-w-0 truncate"
         @change="store.switchProject(($event.target as HTMLSelectElement).value)"
@@ -176,8 +175,9 @@ async function logout() {
       </button>
     </div>
 
+    </template>
     <!-- 环境状态 -->
-    <div class="ml-auto flex items-center gap-2">
+    <div class="identity flex items-center gap-2">
       <div
         v-if="isProject && !auth.visiting" class="hidden 2xl:flex items-center gap-1.5 px-2 md:px-2.5 h-8 rounded-lg border shrink-0 whitespace-nowrap"
         :class="sse.connected ? 'bg-ok/10 border-ok/30 text-ok' : 'bg-warn/10 border-warn/30 text-warn'"
@@ -206,7 +206,7 @@ async function logout() {
 
       <template v-if="auth.visiting">
       <span class="guest-tag" title="工作台作品刷新后清空。光影与拼贴可主动保存到本机。">演示空间</span>
-      <button class="btn-ghost px-2.5 h-9 text-xs shrink-0" @click="logout" title="退出体验，返回登录页" aria-label="返回登录页"><LogIn :size="15"/><span class="hidden sm:inline">登录</span></button>
+      <button class="btn-ghost px-2.5 h-9 text-xs shrink-0" @click="logout" title="退出体验，返回登录页" aria-label="返回登录页"><LogIn :size="15"/><span class="login-label">登录</span></button>
       </template>
       <template v-else>
       <div class="h-8 w-px bg-line/80 mx-0.5 hidden sm:block shrink-0" />
@@ -236,6 +236,7 @@ async function logout() {
       </div>
       </template>
     </div>
+    </StudioSwitch>
   </header>
   <PosterLab v-if="ui.view==='home'" ref="poster"/>
   <Achievements/>
@@ -307,12 +308,41 @@ async function logout() {
 </template>
 
 <style scoped>
-.studio-top{background:#0e0e16;backdrop-filter:none;z-index:25;border-color:#ffffff10}
+.studio-top{padding:0 20px;background:#0e0e16;backdrop-filter:none;z-index:25;border-color:#ffffff10}
 .poster-nav{padding:8px 6px}.poster-nav:hover{color:white}.guest-tag,.poster-nav{display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:13px;color:#cdc8e9}
 .guest-tag{font-size:12px;color:#c8bbff;border-radius:30px;border:1px solid #af91ff33;background:#b596ff0d;padding:6px 11px}
 .guest-tag:before{content:'';width:6px;height:6px;background:#ac94ff;border-radius:100%}
 .project-dialog{width:min(92vw,380px);margin:auto;border-radius:20px;background:#151520;color:white;border:1px solid #ffffff22}
 .project-dialog::backdrop{background:#090911b8;backdrop-filter:blur(6px)}
-@media(max-width:639px){.poster-nav,.guest-tag:before{display:none}.guest-tag{font-size:11px;padding:5px 8px}}
-@media(max-width:365px){.studio-top select{max-width:65px}.guest-tag{padding:4px}}
+@media(max-width:1000px){
+ .studio-top{padding:0 12px}.identity{gap:4px}
+ .identity .btn-ghost{padding:0 6px}
+}
+@media(max-width:700px){
+ .studio-top{padding:0 9px}
+ .identity button{padding:0 5px;gap:3px}
+ .identity .guest-tag{display:none}
+ .project-nav{order:5;flex-basis:100%}
+ .project-nav select{flex:1;max-width:none!important;width:100%;height:30px}
+ .project-nav button{height:30px}
+}
+@media(max-width:700px){
+  .poster-tool{font-size:12px;padding:7px 3px;gap:4px}
+  .identity button .hidden{display:none}
+}
+@media(max-width:460px){
+  .poster-tool span{display:none}
+  .poster-tool{padding:6px}
+  .identity button:has(.tabular-nums) svg{display:none}
+}
+@media(max-width:370px){
+  .poster-tool{padding:3px}
+  .identity .login-label{display:none}
+  .identity{gap:1px}
+  .identity button{padding:0 3px}
+  .identity button:has(.tabular-nums){padding:0 2px;font-size:10px}
+  .identity button:has(.tabular-nums) span{max-width:3.6em;overflow:hidden;text-overflow:ellipsis}
+  .identity button:has(.rounded-lg) svg{display:none}
+}
+
 </style>

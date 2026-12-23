@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Blend, PanelsTopLeft } from 'lucide-vue-next'
+import { Blend, PanelsTopLeft } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
   Search,
@@ -14,13 +14,14 @@ import {
   Scan,
   Sparkles,
   House,
-  LayoutGrid,
-  ChevronDown,
-  ArrowUpRight,
+  Image,
+  Film,
+  PenLine,
   Pin,
   PinOff,
 } from 'lucide-vue-next';
 import { useUiStore } from '@/stores/ui';
+import { useWorkbenchStore } from '@/stores/workbench';
 import { useAuthStore } from '@/stores/auth';
 const ui = useUiStore();
 const auth = useAuthStore();
@@ -28,20 +29,54 @@ const menu = ref<HTMLDialogElement>(),
   search = ref<HTMLInputElement>();
 const query = ref(''),
   focus = ref(0);
-const tools = [
-  ['home', '创作首页', '浏览主题与灵感模板', House, '首页 Home'],
-  ['workbench', '创作工作台', '图片、视频与写作', Aperture, '生成 文档 Workbench'],
-  ['gallery', '作品库', '查看、比较并管理素材', Images, '画廊 资产 Gallery'],
-  ['motion','光影实验室','设计粒子雕塑，导出循环动效',Blend,'动效 海报 Motion Lab'],
-  ['board','灵感拼贴','拼贴图片，提取色板与排版',PanelsTopLeft,'设计板 情绪板 Moodboard'],
-  ['canvas', '无限画布', '排版、蒙版与图层', PenTool, '绘图 Canvas'],
-  ['director', '导演台', '拆解剧本与预演分镜', Clapperboard, '分镜 Director'],
-  ['agent', '创作工作流', '组合节点与运行任务', Workflow, '编排 Agent'],
-  ['modelstudio', '3D 模型', '拆解六款产品，调色布光', Box, 'GLB OBJ Model'],
-  ['gaussian', '3D 世界', '漫游高斯泼溅场景', Orbit, 'Gaussian Splatting'],
-  ['multimodal', '多模态实验室', '图像与音视频分析示例', Scan, 'Lab'],
-  ['astra', 'Astra 对话', '体验创作问答', Sparkles, '聊天 chat'],
+const workbench = useWorkbenchStore();
+const mainPages = [
+  ['home', '创作首页', '浏览主题与灵感模板', House, '首页 Home', '首页'],
+  ['workbench', '创作工作台', '图片、视频与写作', Aperture, '生成 文档 Workbench', '工作台'],
+  ['gallery', '作品库', '查看、比较并管理素材', Images, '画廊 资产 Gallery', '作品库'],
 ] as const;
+// Full and compact labels share a single destination, icon and search description.
+const studios = [
+  ['modelstudio', '3D 模型', '拆解六款产品，调色布光', Box, 'GLB OBJ Model', '3D 模型', '#89baff'],
+  ['director', '导演台', '拆解剧本与预演分镜', Clapperboard, '分镜 Director', '导演台', '#f5a2ce'],
+  ['gaussian', '3D 世界', '漫游高斯泼溅场景', Orbit, 'Gaussian Splatting', '3D 世界', '#5ddde6'],
+  ['agent', '创作工作流', '组合节点与运行任务', Workflow, '编排 Agent', '工作流', '#ffc07e'],
+  [
+    'motion',
+    '光影实验室',
+    '设计粒子雕塑，导出循环动效',
+    Blend,
+    '动效 海报 Motion Lab',
+    '光影实验室',
+    '#bca2ff',
+  ],
+  ['canvas', '无限画布', '排版、蒙版与图层', PenTool, '绘图 Canvas', '无限画布', '#78c7ff'],
+  [
+    'board',
+    '灵感拼贴',
+    '拼贴图片，提取色板与排版',
+    PanelsTopLeft,
+    '设计板 情绪板 Moodboard',
+    '灵感拼贴',
+    '#bde594',
+  ],
+  ['multimodal', '多模态实验室', '图像与音视频分析示例', Scan, 'Lab', '多模态', '#ffa380'],
+  ['astra', 'Astra 对话', '体验创作问答', Sparkles, '聊天 chat', 'Astra', '#caadff'],
+] as const;
+const starters = [
+  ['image', '图片创作', '从电商图片模板进入工作台', Image, '图像 image', '图片创作', '#ac93ff'],
+  ['video', '视频生成', '从分镜示例进入工作台', Film, '视频 video', '视频生成', '#72c9ff'],
+  ['doc', '文案写作', '从文案模板进入工作台', PenLine, '写作 doc', '文案写作', '#69e3c2'],
+] as const;
+const tools = [...mainPages, ...studios, ...starters];
+type Destination = (typeof tools)[number][0];
+const starts = {
+  image: { sceneId: 'ecom', taskFilter: 'image', applyTemplate: true },
+  video: { sceneId: 'comic', taskFilter: 'video', exampleId: 'comic-2' },
+  doc: { sceneId: 'writing', taskFilter: 'doc', applyTemplate: true },
+} as const;
+const home = computed(() => ui.view === 'home');
+const visibleTools = computed(() => (home.value ? [...studios, ...starters] : [...studios]));
 const key = 'studio-pinned-' + auth.user?.id;
 const pins = ref<string[]>([]);
 try {
@@ -58,12 +93,17 @@ function pin(id: string) {
 }
 const matching = computed(() =>
   tools
-    .filter(([id, name, desc, , tags]) =>
-      (name + desc + tags + id).toLowerCase().includes(query.value.toLowerCase().trim()),
+    .filter(
+      ([id, name, desc, , tags]) =>
+        !(ui.view === 'workbench' && (id === 'image' || id === 'video' || id === 'doc')) &&
+        (name + desc + tags + id)
+          .toLowerCase()
+          .replace(/\s/g, '')
+          .includes(query.value.toLowerCase().replace(/\s/g, '')),
     )
     .sort((a, b) => Number(pins.value.includes(b[0])) - Number(pins.value.includes(a[0]))),
 );
-const current = computed(() => tools.find((t) => t[0] === ui.view)?.[1]);
+
 async function launch() {
   query.value = '';
   focus.value = 0;
@@ -71,8 +111,21 @@ async function launch() {
   await nextTick();
   search.value?.focus();
 }
-function go(id: typeof ui.view) {
+function go(id: Destination) {
   menu.value?.close();
+  if (id === 'image' || id === 'video' || id === 'doc') {
+    if (ui.view === 'workbench') return;
+    workbench.pendingEntry = starts[id];
+    ui.goWorkbench();
+    return;
+  }
+  if (id === 'home' && home.value) {
+    window.scrollTo({
+      top: 0,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+    return;
+  }
   if (ui.view === id) return;
   ui.view = id;
 }
@@ -97,26 +150,45 @@ onMounted(() => window.addEventListener('keydown', keys));
 onBeforeUnmount(() => window.removeEventListener('keydown', keys));
 </script>
 <template>
-  <div class="links">
-    <button class="brand" aria-label="返回首页" @click="go('home')">
-      <Aperture :size="29" /><strong>AI Studio</strong>
+  <div class="top-line" :class="{ landing: home, project: ui.view === 'workbench' || ui.view === 'agent' }">
+    <div class="links">
+      <button class="brand" aria-label="返回首页" @click="go('home')">
+        <Aperture :size="28" /><strong>AI Studio</strong>
+      </button>
+      <button
+        v-for="[id, name, , , , short] in mainPages"
+        :key="id"
+        class="direct"
+        :aria-label="name"
+        :aria-current="ui.view === id ? 'page' : undefined"
+        @click="go(id)"
+      >
+        <span class="full">{{ name }}</span
+        ><span class="short">{{ short }}</span>
+      </button>
+    </div>
+    <slot name="context" />
+    <button class="launch" aria-label="切换创作工具" title="搜索和置顶创作工具" @click="launch">
+      <Search :size="16" /><span>搜索工具</span><kbd v-if="ui.view !== 'workbench'">Ctrl K</kbd>
     </button>
+    <slot />
+  </div>
+  <nav class="tool-deck" :class="{ landing: home }" aria-label="创作工具">
     <button
-      v-for="[id, name] in tools.slice(0, 3)"
+      v-for="[id, name, desc, icon, , short, color] in visibleTools"
       :key="id"
-      class="direct"
-      :class="{ active: ui.view === id }"
+      :data-tool="id"
+      :title="name + ' · ' + desc"
+      :aria-label="name"
+      :aria-current="ui.view === id ? 'page' : undefined"
+      :style="{ '--accent': color }"
       @click="go(id)"
     >
-      {{ name }}
+      <span class="glyph"><component :is="icon" :stroke-width="1.8" /></span>
+      <span class="full">{{ name }}</span
+      ><span class="short">{{ short }}</span>
     </button>
-    <button class="launch" aria-label="切换创作工具" @click="launch">
-      <LayoutGrid :size="16" /><span>{{
-        ['home', 'gallery', 'workbench'].includes(ui.view) ? '全部工具' : current
-      }}</span
-      ><ChevronDown :size="13" />
-    </button>
-  </div>
+  </nav>
   <Teleport to="body">
     <dialog ref="menu" class="launcher" aria-label="创作工具" @click.self="menu?.close()">
       <section>
@@ -156,7 +228,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keys));
 </template>
 <style scoped>
 .links,
+.top-line,
 .links button,
+.launch,
+.tool-deck button,
 .launcher label,
 .choices article,
 .choices button,
@@ -164,20 +239,31 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keys));
   display: flex;
   align-items: center;
 }
+.top-line {
+  min-height: 52px;
+  gap: 10px;
+}
+.top-line.landing {
+  min-height: 61px;
+}
 .links {
-  gap: 5px;
+  gap: 3px;
   flex: none;
 }
-.links button {
-  gap: 7px;
-  font-size: 13px;
+.links button,
+.launch {
   border-radius: 10px;
-  padding: 9px 12px;
+  color: #b5b5c9;
+  font-size: 13px;
+  gap: 7px;
+  padding: 8px 12px;
   white-space: nowrap;
-  color: #a5a7bc;
+  transition:
+    background 0.18s,
+    color 0.18s;
 }
 .links .brand {
-  padding: 0 18px 0 0;
+  padding: 0 15px 0 0;
   color: #ad9bff;
 }
 .brand strong {
@@ -186,15 +272,357 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keys));
   letter-spacing: -0.7px;
 }
 .links button:hover,
-.links button.active {
-  background: #ffffff0c;
-  color: #fff;
-}
-.links .launch {
-  color: #deddec;
+.links button[aria-current],
+.launch:hover {
+  color: white;
+  background: #ffffff0d;
 }
 .links .brand:hover {
   background: none;
+}
+.top-line .launch {
+  margin-left: auto;
+  border: 1px solid #ffffff12;
+  background: #ffffff06;
+  color: #bebed0;
+  justify-content: center;
+}
+.launch kbd {
+  font: 11px system-ui;
+  border: 1px solid #ffffff14;
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: #aaa7ba;
+  margin-left: 10px;
+}
+.launch:hover {
+  background: #ffffff10;
+  color: white;
+}
+.short {
+  display: none;
+}
+.tool-deck {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: 5px;
+  padding: 5px 0 6px;
+  border-top: 1px solid #ffffff0e;
+}
+.tool-deck button {
+  min-width: 0;
+  isolation: isolate;
+  position: relative;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+  color: #d5d5e2;
+  font-size: 13px;
+  font-weight: 520;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  min-height: 35px;
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s;
+}
+.glyph {
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.glyph svg {
+  width: 18px;
+  height: 18px;
+}
+.tool-deck button:hover,
+.tool-deck button[aria-current] {
+  color: #fff;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.tool-deck button[aria-current]:after {
+  content: '';
+  height: 2px;
+  border-radius: 2px;
+  position: absolute;
+  bottom: -7px;
+  left: 22%;
+  width: 56%;
+  background: var(--accent);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.top-line button:focus-visible,
+.tool-deck button:focus-visible {
+  outline: 2px solid #b19aff;
+  outline-offset: 1px;
+}
+.tool-deck.landing {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 6px;
+  padding: 9px 0 11px;
+}
+.landing.tool-deck button {
+  flex-direction: column;
+  gap: 7px;
+  min-height: 78px;
+  font-size: 14px;
+  letter-spacing: 0.015em;
+  color: #ececf5;
+  border-radius: 15px;
+}
+.landing .glyph {
+  border: 1px solid color-mix(in srgb, var(--accent) 23%, transparent);
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 17%, #131420), #191a27);
+  box-shadow:
+    0 4px 12px #0002,
+    inset 0 1px #ffffff0a;
+  transition:
+    transform 0.22s,
+    box-shadow 0.22s;
+}
+.landing .glyph svg {
+  width: 22px;
+  height: 22px;
+}
+.landing button:hover .glyph {
+  transform: translateY(-2px);
+  box-shadow: 0 2px 16px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+@media (min-width: 1001px) {
+  .landing [data-tool='motion']:before,
+  .landing [data-tool='multimodal']:before,
+  .landing [data-tool='image']:before {
+    content: '';
+    position: absolute;
+    left: -4px;
+    top: 20%;
+    height: 60%;
+    width: 1px;
+    background: #ffffff1c;
+  }
+}
+@media (max-width: 1320px) {
+  .tool-deck .full {
+    display: none;
+  }
+  .tool-deck .short {
+    display: inline;
+  }
+  .landing.tool-deck button {
+    font-size: 13px;
+  }
+  .project .launch span,
+  .project .launch kbd {
+    display: none;
+  }
+  .project .links button {
+    padding: 7px 9px;
+  }
+}
+@media (max-width: 1100px) {
+  .project .brand strong {
+    display: none;
+  }
+  .top-line {
+    gap: 7px;
+  }
+  .links button {
+    padding: 7px 8px;
+  }
+  .links .brand {
+    padding-right: 6px;
+  }
+  .links .short {
+    display: inline;
+  }
+  .links .full {
+    display: none;
+  }
+  .launch kbd {
+    display: none;
+  }
+  .tool-deck button {
+    gap: 5px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 1000px) {
+  .tool-deck.landing {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    padding: 10px 0;
+    gap: 7px;
+  }
+  .landing.tool-deck button {
+    flex-direction: row;
+    gap: 7px;
+    min-height: 43px;
+    justify-content: flex-start;
+    padding: 0 8px;
+    border-radius: 11px;
+    background: #ffffff04;
+    border-color: #ffffff0d;
+  }
+  .landing .glyph {
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+  }
+  .landing .glyph svg {
+    width: 17px;
+    height: 17px;
+  }
+  .tool-deck:not(.landing) button {
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 0;
+    font-size: 11px;
+  }
+}
+@media (max-width: 855px) {
+  .brand strong,
+  .launch span {
+    display: none;
+  }
+  .top-line .links button {
+    padding: 7px;
+  }
+  .top-line .links .brand {
+    padding: 0 5px 0 0;
+  }
+  .top-line .launch {
+    padding: 8px;
+  }
+  .landing.tool-deck button {
+    font-size: 12px;
+    padding: 0 3px;
+    gap: 4px;
+    justify-content: center;
+  }
+  .landing .glyph {
+    width: 23px;
+    height: 25px;
+  }
+  .top-line.landing {
+    min-height: 53px;
+  }
+}
+@media (max-width: 700px) {
+  .top-line .links {
+    gap: 0;
+  }
+  .top-line .links button {
+    font-size: 12px;
+    padding: 8px 6px;
+  }
+  .top-line .launch {
+    padding: 7px;
+  }
+  .top-line .brand svg {
+    width: 23px;
+  }
+  .top-line {
+    gap: 5px;
+    min-height: 48px;
+  }
+  .tool-deck:not(.landing) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+    padding: 4px 0;
+  }
+  .tool-deck:not(.landing) button {
+    flex-direction: row;
+    gap: 5px;
+    min-height: 32px;
+    font-size: 12px;
+    padding: 0;
+    background: #ffffff04;
+    border-radius: 8px;
+  }
+  .tool-deck button[aria-current] {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent) !important;
+  }
+  .tool-deck button[aria-current]:after {
+    display: none;
+  }
+  .glyph svg {
+    width: 16px;
+    height: 16px;
+  }
+  .tool-deck.landing {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 9px 0 12px;
+  }
+  .landing.tool-deck button {
+    flex-direction: column;
+    gap: 3px;
+    min-height: 55px;
+    padding: 0;
+    justify-content: center;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, #13131c), #171720);
+    border-color: color-mix(in srgb, var(--accent) 15%, transparent);
+  }
+  .landing .glyph {
+    width: 22px;
+    height: 22px;
+    box-shadow: none;
+    border: 0;
+    background: none;
+  }
+  .landing .glyph svg {
+    width: 19px;
+    height: 19px;
+  }
+  .project {
+    flex-wrap: wrap;
+    padding: 5px 0;
+  }
+}
+@media (max-width: 380px) {
+  .top-line {
+    gap: 4px;
+  }
+  .top-line .links button {
+    padding: 6px 4px;
+  }
+  .top-line .launch {
+    padding: 6px;
+  }
+  .landing.tool-deck button,
+  .tool-deck:not(.landing) button {
+    font-size: 11px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .tool-deck:not(.landing) {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    gap: 1px;
+  }
+  .tool-deck:not(.landing) button {
+    flex-direction: column;
+    font-size: 10px;
+    gap: 2px;
+    padding: 2px 0;
+  }
+  .tool-deck:not(.landing) button[data-tool='motion'] .short {
+    font-size: 0;
+  }
+  .tool-deck:not(.landing) button[data-tool='motion'] .short:after {
+    content: '光影';
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing button:hover .glyph {
+    transform: none;
+  }
 }
 .launcher {
   margin: auto;
@@ -270,23 +698,6 @@ input {
   color: #a8a8bd;
   font-size: 12px;
   justify-content: space-between;
-}
-@media (max-width: 1199px) {
-  .links .direct {
-    display: none;
-  }
-}
-@media (max-width: 850px) {
-  .brand strong,
-  .links .launch span {
-    display: none;
-  }
-  .links .brand {
-    padding: 0;
-  }
-  .links .launch {
-    padding: 8px 4px;
-  }
 }
 @media (max-width: 600px) {
   .choices {
