@@ -217,7 +217,7 @@ function fitToView(obj: THREE.Object3D) {
   const size = box.getSize(new THREE.Vector3())
   const center = box.getCenter(new THREE.Vector3())
   const maxDim = Math.max(size.x, size.y, size.z, 0.5)
-  const dist = maxDim * 2.2
+  const dist = maxDim * 1.42
   camera.position.set(center.x + dist * 0.85, center.y + dist * 0.65, center.z + dist * 0.9)
   controls.target.copy(center)
   controls.minDistance = maxDim * 0.15
@@ -439,7 +439,19 @@ onMounted(() => {
 
 onBeforeUnmount(() => dispose())
 
+function capture(){
+ if(!renderer||!camera||!scene)return
+ renderer.render(scene,camera)
+ const a=document.createElement('a')
+ a.download='AI-Studio-3D.png'
+ a.href=renderer.domElement.toDataURL('image/png')
+ a.click()
+}
+function turntable(rotate:boolean){
+ if(controls)controls.autoRotate=rotate
+}
 defineExpose({
+ capture,turntable,
   loadTemplate,
   loadFile,
   setColor,

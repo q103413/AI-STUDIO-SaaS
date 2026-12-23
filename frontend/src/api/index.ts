@@ -1,3 +1,4 @@
+import {visiting,visitor,visitorModels} from './experience'
 import type {
   AdminEnv,
   AdminLogPage,
@@ -71,7 +72,8 @@ export function setUnauthorizedHandler(fn: () => void) {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getToken()
+  if(visiting.value&&!['/api/health','/api/settings/public','/api/models','/api/providers'].includes(path.split('?')[0])) throw new Error('体验空间不访问账号数据，请登录后操作')
+  const token = visiting.value?'':getToken()
   const res = await fetch(path, {
     ...init,
     headers: {
@@ -131,16 +133,16 @@ export const api = {
 
   /* ---------- 模型 ---------- */
   models: (taskType?: string) =>
-    request<{ models: AIModel[] }>(`/api/models${taskType ? `?task_type=${taskType}` : ''}`).then((r) => r.models),
+    request<{ models: AIModel[] }>(`/api/models${taskType ? `?task_type=${taskType}` : ''}`).then((r) => visiting.value?visitorModels(r.models):r.models),
 
   providers: () => request<{ providers: Health['providers'] }>('/api/providers').then((r) => r.providers ?? []),
 
-  projects: () => request<{ projects: Project[] }>('/api/projects').then((r) => r.projects),
+  projects: () => visiting.value?Promise.resolve(visitor.projects()):request<{ projects: Project[] }>('/api/projects').then((r) => r.projects),
 
-  createProject: (title: string) =>
+  createProject: (title: string) => visiting.value?Promise.resolve(visitor.project(title)):
     request<Project>('/api/projects', { method: 'POST', body: JSON.stringify({ title }) }),
 
-  patchProject: (id: string, payload: { title?: string; agent_state?: unknown }) =>
+  patchProject: (id: string, payload: { title?: string; agent_state?: unknown }) => visiting.value?Promise.resolve(visitor.patch(id,payload)):
     request<Project>(`/api/projects/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
 
   jobs: (params: { project_id?: string; task_type?: string; limit?: number } = {}) => {
@@ -148,10 +150,11 @@ export const api = {
     if (params.project_id) q.set('project_id', params.project_id)
     if (params.task_type) q.set('task_type', params.task_type)
     q.set('limit', String(params.limit ?? 60))
+    if(visiting.value)return Promise.resolve(visitor.jobs(params.project_id).filter(j=>!params.task_type||j.task_type===params.task_type).slice(0,params.limit??60))
     return request<{ jobs: Job[] }>(`/api/jobs?${q.toString()}`).then((r) => r.jobs)
   },
 
-  submitJob: (payload: SubmitJobPayload) =>
+  submitJob: (payload: SubmitJobPayload) => visiting.value?visitor.render(payload):
     request<SubmitJobResult>('/api/jobs', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -160,16 +163,18 @@ export const api = {
   cancelJob: (id: string) =>
     request<{ ok: boolean; status: string; message: string }>(`/api/jobs/${id}/cancel`, { method: 'POST' }),
 
-  retryJob: (id: string) => request<Job>(`/api/jobs/${id}/retry`, { method: 'POST' }),
+  retryJob: (id: string) => visiting.value?visitor.retry(id): request<Job>(`/api/jobs/${id}/retry`, { method: 'POST' }),
 
   assets: (params: { project_id?: string; tag?: string } = {}) => {
     const q = new URLSearchParams()
     if (params.project_id) q.set('project_id', params.project_id)
     if (params.tag) q.set('tag', params.tag)
+    if(visiting.value)return Promise.resolve(visitor.assets(params.project_id,params.tag))
     return request<{ assets: Asset[] }>(`/api/assets?${q.toString()}`).then((r) => r.assets)
   },
 
   uploadAsset: (file: File, opts: { project_id?: string; tag?: string } = {}) => {
+    if(visiting.value)return Promise.resolve(visitor.upload(file,opts.project_id,opts.tag))
     const form = new FormData()
     form.append('file', file)
     if (opts.project_id) form.append('project_id', opts.project_id)
@@ -177,7 +182,7 @@ export const api = {
     return request<Asset>('/api/assets', { method: 'POST', body: form })
   },
 
-  deleteAsset: (id: string) => request<{ ok: boolean }>(`/api/assets/${id}`, { method: 'DELETE' }),
+  deleteAsset: (id: string) => visiting.value?Promise.resolve(visitor.remove(id)): request<{ ok: boolean }>(`/api/assets/${id}`, { method: 'DELETE' }),
 
   plan: (payload: {
     brief: string
@@ -187,7 +192,7 @@ export const api = {
     model_id?: string
     shot_count?: number
     project_id?: string
-  }) => request<Plan>('/api/agent/plan', { method: 'POST', body: JSON.stringify(payload) }),
+  }) => visiting.value?Promise.resolve(visitor.plan(payload)):request<Plan>('/api/agent/plan', { method: 'POST', body: JSON.stringify(payload) }),
 
   /* ---------- 管理后台 ---------- */
   adminOverview: () => request<AdminOverview>('/api/admin/overview'),

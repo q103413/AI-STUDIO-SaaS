@@ -113,13 +113,18 @@ function resetView() {
 function setPreset(key: string) {
   viewerRef.value?.resetView(key)
 }
+function openSidebar(left:boolean){
+ if(window.innerWidth < 960) {leftOpen.value = left; rightOpen.value = !left}
+ else if(left) leftOpen.value = true
+ else rightOpen.value = true
+}
 </script>
 
 <template>
   <div class="h-screen w-full flex flex-col overflow-hidden bg-ink-950">
     <TopBar />
 
-    <div class="flex-1 flex min-h-0 relative">
+    <div class="scene-dock flex-1 flex min-h-0 relative">
       <!-- 左侧：场景列表 -->
       <aside
         class="absolute lg:static z-30 flex flex-col shrink-0 bg-ink-900/95 lg:bg-ink-900 border-r border-line/70 transition-all duration-200"
@@ -201,7 +206,7 @@ function setPreset(key: string) {
         v-if="!leftOpen"
         class="absolute left-3 top-3 z-30 btn-ghost h-9 px-2.5 gap-1.5"
         title="展开场景列表"
-        @click="leftOpen = true"
+        @click="openSidebar(true)"
       >
         <PanelLeftOpen class="w-4 h-4" />场景
       </button>
@@ -355,7 +360,7 @@ function setPreset(key: string) {
           <section>
             <p class="flex items-center gap-1.5 text-[11px] text-muted mb-2"><Sparkles class="w-3.5 h-3.5" />关于</p>
             <div class="rounded-lg border border-line/70 bg-ink-850/50 p-2.5 text-[10.5px] leading-relaxed text-faint">
-              3D Gaussian Splatting 真实渲染（Three.js 渲染器）。内置「环形星云」为程序化演示场景；上传的 .ply/.splat 仅本地解析，不上传服务器。
+              3D Gaussian Splatting 真实渲染（Three.js 渲染器）。内置星环和星云为程序化演示场景；上传的 .ply/.splat 仅本地解析，不上传服务器。
             </div>
           </section>
         </div>
@@ -366,7 +371,7 @@ function setPreset(key: string) {
         v-if="!rightOpen"
         class="absolute right-3 top-3 z-30 btn-ghost h-9 px-2.5 gap-1.5"
         title="展开面板"
-        @click="rightOpen = true"
+        @click="openSidebar(false)"
       >
         <PanelRightOpen class="w-4 h-4" />面板
       </button>

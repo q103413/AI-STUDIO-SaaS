@@ -93,7 +93,9 @@ async function loadScene() {
     })
     await viewer.addSplatScene(scene.path, {
       showLoadingUI: false,
-      progressiveLoad: true,
+      // 压缩响应及本机 object URL 可能没有 Content-Length，使用完整文件解析。
+      progressiveLoad: false,
+      format: { splat: GS.SceneFormat.Splat, ply: GS.SceneFormat.Ply, ksplat: GS.SceneFormat.KSplat }[scene.format],
       // 库回调签名：onProgress(percentComplete 0-100, label, loaderStatus)
       onProgress: (p) => {
         if (token !== initToken) return

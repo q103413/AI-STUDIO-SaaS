@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { Camera, Clapperboard, Mic } from 'lucide-vue-next'
 import { useDirectorStore } from '@/stores/director'
-import { CAMERA_MOVEMENTS } from '@/data/directorDefs'
+import { CAMERA_MOVEMENTS,frameStill } from '@/data/directorDefs'
 
 const d = useDirectorStore()
 const sel = computed(() => d.selectedShot)
@@ -25,9 +25,8 @@ const sel = computed(() => d.selectedShot)
         @click="d.selectShot(i)"
       >
         <div class="relative aspect-video w-full bg-ink-950/70 overflow-hidden">
-          <div class="absolute inset-0 grid place-items-center bg-gradient-to-br from-ink-800/60 via-ink-900/40 to-ink-950/70">
-            <Clapperboard class="w-6 h-6 text-faint group-hover:text-muted transition-colors" />
-          </div>
+          <img class="absolute inset-0 w-full h-full object-cover" :src="frameStill(d.brief,i)" alt="示意图"/>
+          <span class="absolute top-1.5 right-1.5 text-[10px] px-1 rounded bg-black/60">参考图</span>
           <span class="absolute top-1.5 left-1.5 text-[10px] font-semibold text-txt/80 bg-black/50 rounded px-1.5 py-0.5 tabular-nums">S{{ s.index }}</span>
           <span class="absolute bottom-1.5 left-1.5 text-[9.5px] text-txt/70 bg-black/50 rounded px-1 py-0.5 flex items-center gap-0.5">
             <Camera class="w-2.5 h-2.5" />{{ CAMERA_MOVEMENTS.find((c) => c.key === s.camera)?.label ?? s.camera }}
@@ -49,7 +48,7 @@ const sel = computed(() => d.selectedShot)
       </div>
 
       <div>
-        <label class="text-[10.5px] text-faint">画面提示词（真实 AI 分镜，可编辑）</label>
+        <label class="text-[10.5px] text-faint">画面提示词（可编辑）</label>
         <textarea
           :value="sel.prompt"
           rows="3"

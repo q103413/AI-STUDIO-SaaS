@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {copyText} from '@/copyText'
 import { computed, ref, watch } from 'vue'
 import { AlertTriangle, CheckCircle2, ClipboardCopy, MousePointerClick, Sparkles } from 'lucide-vue-next'
 import { useWorkflowStore } from '@/stores/workflow'
@@ -75,7 +76,7 @@ async function copyOutput() {
   const out = node.value?.data.output
   const text = typeof out === 'string' ? out : JSON.stringify(out)
   try {
-    await navigator.clipboard.writeText(text)
+    await copyText(text)
     ui.ok('已复制执行结果')
   } catch {
     ui.err('复制失败')

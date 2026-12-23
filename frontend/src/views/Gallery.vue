@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {visiting} from '@/api/experience'
+import {copyText} from '@/copyText'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   Clock,
@@ -11,9 +13,11 @@ import {
   Video as VideoIcon,
   X,
 } from 'lucide-vue-next'
+import CompareStudio from '@/components/gallery/CompareStudio.vue'
 import TopBar from '@/components/TopBar.vue'
 import GalleryCard from '@/components/gallery/GalleryCard.vue'
 import GalleryDetail from '@/components/gallery/GalleryDetail.vue'
+import Shelf from '@/labs/Shelf.vue'
 import AssetManager from '@/components/gallery/AssetManager.vue'
 import { useWorkbenchStore } from '@/stores/workbench'
 import { useSseStore } from '@/stores/sse'
@@ -27,9 +31,12 @@ const sse = useSseStore()
 const ui = useUiStore()
 const me = useMeStore()
 
-const FAV_KEY = 'ai-studio-fav-jobs'
+const FAV_KEY = ((visiting.value?'guest-':'')+'ai-studio-fav-jobs')
 
-const tab = ref<'works' | 'assets'>('works')
+const compare=ref<InstanceType<typeof CompareStudio>>()
+const catalog=['/heroes/sky.webp','/heroes/comic.jpg','/thumbs/portrait-1.jpg','/thumbs/guochao-1.jpg','/thumbs/pet-2.jpg','/thumbs/music-1.jpg']
+const tab = ref<'works' | 'assets'|'shelf'>(ui.openShelf?'shelf':'works')
+ui.openShelf=false
 const typeFilter = ref<'all' | TaskType | 'fav' | 'recent'>('all')
 const q = ref('')
 const modelFilter = ref('')
@@ -106,7 +113,8 @@ async function download(url: string) {
     const blob = await res.blob()
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = url.split('/').pop()?.split('?')[0] || 'asset'
+    const ext=({'image/jpeg':'jpg','video/webm':'webm','text/markdown':'md'} as Record<string,string>)[blob.type.split(';')[0]]
+    a.download = url.startsWith('blob:') && ext ? 'AI-Studio-'+Date.now()+'.'+ext : url.split('/').pop()?.split('?')[0] || 'asset'
     a.click()
     URL.revokeObjectURL(a.href)
     ui.ok('已开始下载')
@@ -115,9 +123,9 @@ async function download(url: string) {
   }
 }
 
-async function copyText(text: string) {
+async function onCopyText(text: string) {
   try {
-    await navigator.clipboard.writeText(text)
+    await copyText(text)
     ui.ok('已复制')
   } catch {
     ui.err('复制失败')
@@ -126,8 +134,7 @@ async function copyText(text: string) {
 
 function rework(job: Job) {
   detailJob.value = null
-  wb.pendingEntry = { taskFilter: job.task_type }
-  wb.applyPreset({ title: '再次创作', kind: job.task_type, prompt: job.prompt, params: tryParse(job.params_json), modelIds: [job.model_id] })
+  wb.pendingEntry = { taskFilter: job.task_type, rework:{ title: '再次创作', kind: job.task_type, prompt: job.prompt, params: tryParse(job.params_json), modelIds: [job.model_id] }}
   ui.goWorkbench()
 }
 
@@ -142,6 +149,7 @@ function tryParse(s?: string): Record<string, unknown> {
 async function retryJob(id: string) {
   try {
     await wb.retry(id)
+    await loadData()
     ui.ok('已重新提交')
   } catch (e) {
     ui.err('重试失败', (e as Error).message)
@@ -225,6 +233,11 @@ onBeforeUnmount(() => sse.close())
   <div class="h-screen w-full flex flex-col bg-ink-950 overflow-hidden">
     <TopBar />
 
+    <div class="collection">
+      <div><h1>作品库</h1><p>已载入 {{allJobs.length}} 条创作记录 · {{allAssets.length}} 份素材</p></div>
+      <CompareStudio ref="compare" :jobs="allJobs" :assets="allAssets"/>
+      <button class="btn-primary text-xs" @click="ui.goWorkbench()">＋ 新创作</button>
+    </div>
     <!-- 主工具栏 -->
     <div class="px-4 md:px-6 py-3 border-b border-line/70 flex items-center gap-2 flex-wrap shrink-0 bg-ink-900/40">
       <!-- 作品 / 资产切换 -->
@@ -243,6 +256,7 @@ onBeforeUnmount(() => sse.close())
         >
           <Layers class="w-3.5 h-3.5" />素材资产
         </button>
+        <button class="h-8 px-3 rounded-lg text-[12px] font-medium" :class="tab==='shelf'?'bg-brand-grad text-white shadow':'text-muted hover:text-txt'" @click="tab='shelf'">本机作品</button>
       </div>
 
       <!-- 统计 -->
@@ -252,7 +266,7 @@ onBeforeUnmount(() => sse.close())
         <span>文档 <b class="text-txt">{{ stats.doc }}</b></span>
       </div>
 
-      <div class="ml-auto flex items-center gap-2 shrink-0">
+      <div class="gallery-filters ml-auto flex items-center gap-2 flex-wrap">
         <template v-if="tab === 'works'">
           <div class="flex items-center gap-1 flex-wrap">
             <button
@@ -296,6 +310,12 @@ onBeforeUnmount(() => sse.close())
         />
       </div>
 
+      <div v-else-if="!allJobs.length&&!q&&typeFilter==='all'" class="sample-wall">
+        <h2>挑两张图，比较不同的画面</h2>
+        <p>这些是示例图片。选择一张开始对比，或把喜欢的画面带入画布。</p>
+        <div><button v-for="(img,i) in catalog" :key="img" @click="compare?.open(img)">
+        <img :src="img" alt=""><span>示例 0{{i+1}}　·　开始对比 ↗</span></button></div>
+      </div>
       <div v-else class="h-full min-h-[260px] flex flex-col items-center justify-center gap-2 text-faint">
         <Grid2X2 class="w-8 h-8" />
         <p class="text-[12px]">{{ q || typeFilter !== 'all' ? '没有匹配的作品' : '还没有作品，去工作台生成第一张图吧' }}</p>
@@ -303,6 +323,7 @@ onBeforeUnmount(() => sse.close())
     </div>
 
     <!-- 资产 -->
+    <Shelf v-else-if="tab==='shelf'"/>
     <AssetManager
       v-else
       :assets="allAssets"
@@ -324,7 +345,22 @@ onBeforeUnmount(() => sse.close())
       @rework="rework"
       @delete-assets="deleteAssets"
       @download="download"
-      @copy="copyText"
+      @copy="onCopyText"
     />
   </div>
 </template>
+
+<style scoped>
+.collection{display:flex;align-items:center;gap:12px;padding:22px 24px 12px;background:#101018}
+.collection div{margin-right:auto}
+.collection h1,.sample-wall h2{font-size:21px;font-weight:650}
+.collection p,.sample-wall p{color:#aaa9bc;font-size:13px;margin-top:6px}
+.gallery-filters{min-width:0}
+.sample-wall{max-width:1190px;margin:25px auto}
+.sample-wall div{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:22px 0}
+.sample-wall button{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:1.8}
+.sample-wall img{width:100%;height:100%;object-fit:cover;transition:transform .3s}
+.sample-wall button:hover img{transform:scale(1.05)}
+.sample-wall span{position:absolute;inset:auto 0 0;text-align:left;padding:45px 16px 14px;background:linear-gradient(transparent,#060612d9);font-size:13px}
+@media(max-width:720px){.sample-wall div{grid-template-columns:repeat(2,1fr);gap:9px}.sample-wall button{aspect-ratio:1}.collection{padding:12px;gap:6px}.collection p{display:none}.sample-wall h2{font-size:17px}.gallery-filters>div{flex-wrap:nowrap;overflow-x:auto;width:100%}.gallery-filters button{white-space:nowrap;flex:none}.gallery-filters label{flex:1}.gallery-filters{width:100%}.sample-wall span{font-size:11px;padding:32px 8px 8px}}
+</style>

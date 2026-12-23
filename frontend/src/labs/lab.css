@@ -1,0 +1,337 @@
+.lab {
+  --tint: #e6dfff;
+  --edge: #ffffff13;
+  background: #0a0a10;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: 100dvh;
+  color: #f5f4fb;
+  --panel: #121218;
+  font-size: 13px;
+}
+.lab .lab-body {
+  display: grid;
+  grid-template-columns: 215px minmax(0, 1fr) 308px;
+  min-height: 0;
+  flex: 1;
+}
+.lab .lab-bar,
+.lab .row,
+.lab .compact {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.lab .lab-bar {
+  padding: 12px 20px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--edge);
+  background: #0f0f16;
+}
+.lab .lab-bar h1 {
+  font-weight: 680;
+  font-size: 16px;
+  margin-right: auto;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.lab .lab-bar h1 svg {
+  color: var(--tint);
+}
+.lab .lab-bar h1 span {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: #9897ab;
+  font-weight: 500;
+  margin-left: 4px;
+}
+.lab .lab-body aside {
+  background: var(--panel);
+  overflow: auto;
+  padding: 19px;
+  border-right: 1px solid var(--edge);
+  scrollbar-width: thin;
+}
+.lab .lab-body aside:last-child {
+  border-left: 1px solid var(--edge);
+  border-right: 0;
+}
+.lab h2 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 14px;
+  color: #f2f1fc;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lab h2 ~ h2 {
+  border-top: 1px solid var(--edge);
+  padding-top: 18px;
+  margin-top: 20px;
+}
+.lab .muted {
+  font-size: 12px;
+  color: #a5a4b6;
+  line-height: 1.7;
+}
+.lab .lab-body main {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  flex-direction: column;
+  background-color: #0c0c13;
+  background-image: radial-gradient(#b5b6fe14 0.8px, transparent 1px);
+  background-size: 16px 16px;
+}
+.lab .stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(12px, 2.3vw, 44px);
+  overflow: hidden;
+}
+.lab .stage canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  cursor: grab;
+  touch-action: none;
+  box-shadow:
+    0 20px 50px #0005,
+    0 0 0 1px #ffffff15;
+  border-radius: 4px;
+}
+.lab .stage canvas:active {
+  cursor: grabbing;
+}
+.lab .stage:fullscreen {
+  background: #05050a;
+  padding: 0;
+}
+.lab .stage:fullscreen canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  box-shadow: none;
+}
+.lab .strip {
+  background: #101018;
+  padding: 13px 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--edge);
+  flex-wrap: wrap;
+}
+.lab .row {
+  justify-content: space-between;
+}
+.lab .act,
+.lab .switch button {
+  padding: 9px 13px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid #ffffff14;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.4;
+  gap: 6px;
+  background: #1b1b25;
+  color: #d9d9e4;
+  transition: 0.18s;
+}
+.lab .act svg {
+  height: 15px;
+  width: 15px;
+  flex-shrink: 0;
+}
+.lab button:hover:not(:disabled) {
+  filter: brightness(1.22);
+  border-color: #ffffff54;
+}
+.lab .solid {
+  background: var(--tint);
+  color: #131219;
+  font-weight: 650;
+}
+.lab .switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.lab .switch button {
+  flex: 1;
+  padding: 7px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.lab :is(button, input)[aria-pressed='true'],
+.lab button[data-active='true'] {
+  box-shadow: 0 0 0 1.5px var(--tint);
+  color: var(--tint);
+}
+.lab .switch button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--tint) 12%, #15151d);
+}
+.lab input[type='text'],
+.lab select {
+  background: #0b0b11;
+  border: 1px solid #ffffff20;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 13px;
+  min-width: 0;
+}
+.lab input[type='text'] {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.lab input[type='text']:focus {
+  outline: 1px solid var(--tint);
+}
+.lab input[type='range'],
+.lab input[type='checkbox'] {
+  accent-color: var(--tint);
+  cursor: pointer;
+}
+.lab input[type='range'] {
+  width: 100%;
+  height: 14px;
+}
+.lab .range {
+  margin-top: 13px;
+  display: block;
+  font-size: 12px;
+  color: #c6c5d6;
+}
+.lab .range span {
+  font-variant-numeric: tabular-nums;
+  color: var(--tint);
+}
+.lab .range .row {
+  margin-bottom: 5px;
+}
+.lab .act[disabled] {
+  opacity: 0.4;
+}
+.lab dialog {
+  width: min(460px, 93vw);
+  background: #16161e;
+  border: 1px solid #ffffff26;
+  color: white;
+  border-radius: 20px;
+  margin: auto;
+  padding: 24px;
+}
+.lab dialog::backdrop {
+  background: #030308dd;
+}
+.lab .lab-body .on-mobile {
+  display: none;
+}
+@media (max-width: 1140px) {
+  .lab .lab-body {
+    grid-template-columns: 164px minmax(0, 1fr) 268px;
+  }
+  .lab .lab-body aside {
+    padding: 14px;
+  }
+  .lab .lab-bar h1 span {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .lab {
+    display: block;
+    overflow-y: auto;
+  }
+  .lab .lab-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .lab .lab-body main {
+    order: -1;
+  }
+  .lab .stage {
+    height: clamp(265px, 46dvh, 620px);
+    flex: none;
+    padding: 15px;
+  }
+  .lab .lab-body aside {
+    border: 0;
+    border-top: 1px solid var(--edge);
+    overflow: visible;
+    padding: 16px;
+  }
+  .lab .lab-bar {
+    padding: 10px;
+    gap: 6px;
+  }
+  .lab .act {
+    padding: 8px 9px;
+  }
+  .lab .strip {
+    padding: 12px;
+  }
+  .lab .lab-body .on-mobile {
+    display: flex;
+  }
+  .lab .lab-bar h1 {
+    font-size: 14px;
+  }
+  .lab .lab-bar h1 svg {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .lab .lab-bar h1 {
+    width: 100%;
+    margin-bottom: 3px;
+  }
+  .lab .lab-bar h1 span {
+    display: inline;
+  }
+  .lab .lab-bar .act {
+    font-size: 11px;
+    gap: 4px;
+    padding: 8px;
+  }
+  .lab .lab-bar .act svg {
+    display: none;
+  }
+  .lab .lab-body .muted {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 900px) and (min-height: 610px) {
+  .lab .lab-body main {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background-color: #0c0c13;
+  }
+  .lab .stage {
+    height: clamp(235px, 37dvh, 430px);
+  }
+  .lab.kinetics .view-hint {
+    margin-bottom: 6px;
+  }
+}
+@media (max-width: 620px) {
+  .lab.kinetics .lab-bar {
+    gap: 5px;
+  }
+  .lab.kinetics .lab-bar .act {
+    padding: 8px 6px;
+  }
+}

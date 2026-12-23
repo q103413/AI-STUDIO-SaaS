@@ -59,6 +59,8 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     applyTemplate?: boolean
     /** 进入后套用指定示例库条目（精确到某条模板） */
     exampleId?: string
+    prompt?: string
+    rework?: AppliedPreset
   } | null>(null)
 
   function setScene(id: string) {
@@ -234,7 +236,8 @@ export const useWorkbenchStore = defineStore('workbench', () => {
   async function submit(payload: SubmitJobPayload) {
     const projectId = payload.project_id || (await ensureProject())
     const res = await api.submitJob({ ...payload, project_id: projectId })
-    jobs.value = applyJobEvent(jobs.value, res.job)
+    if(useAuthStore().visiting && currentProjectId.value===projectId)await loadAssets()
+    if(currentProjectId.value===projectId)jobs.value = applyJobEvent(jobs.value, res.job)
     // 提交成功即已预扣积分，直接用后端返回的余额刷新顶栏
     if (typeof res.balance === 'number') useAuthStore().setBalance(res.balance)
     return res
@@ -249,6 +252,7 @@ export const useWorkbenchStore = defineStore('workbench', () => {
 
   async function retry(id: string) {
     const job = await api.retryJob(id)
+    if(useAuthStore().visiting)await loadAssets()
     jobs.value = applyJobEvent(jobs.value, job)
     return job
   }

@@ -30,6 +30,7 @@ let drawStart: { x: number; y: number; scale: number } | null = null
 function loadImage(src: string): HTMLImageElement {
   if (imageCache.has(src)) return imageCache.get(src)!
   const img = new Image()
+  img.onload=()=>itemsLayer?.batchDraw()
   img.src = src
   imageCache.set(src, img)
   return img
@@ -344,7 +345,13 @@ function addImageToCanvas(src: string, name: string, w: number, h: number) {
   if (!stage) return
   const cx = (stage.width() / 2 - stage.x()) / stage.scaleX()
   const cy = (stage.height() / 2 - stage.y()) / stage.scaleY()
-  store.addItem(store.makeImage(src, name, w, h, cx - 100, cy - 100))
+  const layer=store.makeImage(src,name,w,h,0,0)
+  const factor=Math.min(1.7,stage.width()*.83/(layer.width||1),stage.height()*.8/(layer.height||1))
+  layer.width=Math.round((layer.width||1)*factor)
+  layer.height=Math.round((layer.height||1)*factor)
+  layer.x=cx-layer.width/2
+  layer.y=cy-layer.height/2
+  store.addItem(layer)
 }
 
 function zoomBy(factor: number) {
@@ -372,7 +379,10 @@ function resetView() {
 
 function exportPNG(): string | null {
   if (!stage) return null
-  return stage.toDataURL({ pixelRatio: 2, mimeType: 'image/png' })
+  if(!itemsLayer||!itemsLayer.getChildren().some(n=>n.visible()))return null
+  const bounds=itemsLayer.getClientRect()
+  if(!bounds.width||!bounds.height)return null
+  return itemsLayer.toDataURL({...bounds,pixelRatio:Math.min(2,4096/Math.max(bounds.width,bounds.height)),mimeType:'image/png'})
 }
 
 /* ---------- 生命周期 ---------- */
@@ -388,6 +398,7 @@ onMounted(async () => {
 })
 
 function onKeyDown(e: KeyboardEvent) {
+  if(document.querySelector('dialog[open]'))return
   if (e.code === 'Space' && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
     spaceDown = true
     e.preventDefault()

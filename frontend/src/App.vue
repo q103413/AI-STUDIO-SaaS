@@ -11,6 +11,8 @@ import { setUnauthorizedHandler } from '@/api'
 
 // 重量级视图按需加载：Agent Studio（Vue Flow）、画廊（瀑布流）、管理后台、3D 模型工坊（Three.js）、AI 画布（Konva）、Astra 体验（marked/highlight.js）、AI 导演工作站、3D 世界工坊（Gaussian Splatting）
 // 仅在首次进入对应视图时拉取 chunk，减小首屏 bundle。
+const MotionView = defineAsyncComponent(() => import('@/labs/MotionView.vue'))
+const BoardView = defineAsyncComponent(() => import('@/labs/BoardView.vue'))
 const AdminView = defineAsyncComponent(() => import('@/views/AdminView.vue'))
 const AgentStudio = defineAsyncComponent(() => import('@/views/AgentStudio.vue'))
 const Gallery = defineAsyncComponent(() => import('@/views/Gallery.vue'))
@@ -49,6 +51,13 @@ onMounted(async () => {
     bootError.value = (e as Error).message
     auth.ready = true
   }
+  const [destination, recipe] = location.hash.slice(1).split('?')
+  if(['demo','motion','board'].includes(destination)){
+    if(destination==='motion')ui.motionRecipe=recipe||''
+    history.replaceState(null, '', location.pathname + location.search)
+    if(!auth.authed) auth.visit()
+    if(destination==='motion'||destination==='board')ui.view=destination
+  }
   ui.loadSite()
 })
 </script>
@@ -65,6 +74,8 @@ onMounted(async () => {
 
   <AuthView v-else-if="!auth.authed" />
   <AdminView v-else-if="showAdmin" />
+  <MotionView v-else-if="ui.view==='motion'" />
+  <BoardView v-else-if="ui.view==='board'" />
   <HomeView v-else-if="showHome" />
   <AgentStudio v-else-if="showAgent" />
   <Gallery v-else-if="showGallery" />

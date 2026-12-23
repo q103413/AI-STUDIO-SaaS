@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {copyText} from '@/copyText'
 import { computed, ref, watch } from 'vue'
 import {
   AlertTriangle,
@@ -110,7 +111,7 @@ watch(() => [props.job.status, props.job.result_url], loadDoc, { immediate: true
 async function copyDoc() {
   try {
     const text = docText.value || (await (await fetch(props.job.result_url!)).text())
-    await navigator.clipboard.writeText(text)
+    await copyText(text)
     ui.ok('文档全文已复制')
   } catch {
     ui.err('复制失败')
@@ -119,7 +120,7 @@ async function copyDoc() {
 
 async function copyLink(url: string) {
   try {
-    await navigator.clipboard.writeText(url)
+    await copyText(url)
     ui.ok('链接已复制')
   } catch {
     ui.err('复制失败')
@@ -130,7 +131,7 @@ const shortId = computed(() => props.job.id.slice(0, 8))
 
 async function copyId() {
   try {
-    await navigator.clipboard.writeText(props.job.id)
+    await copyText(props.job.id)
     ui.ok('任务 ID 已复制')
   } catch {
     ui.err('复制失败')
@@ -139,7 +140,7 @@ async function copyId() {
 
 async function copyPrompt() {
   try {
-    await navigator.clipboard.writeText(props.job.prompt)
+    await copyText(props.job.prompt)
     ui.ok('提示词已复制')
   } catch {
     ui.err('复制失败')
@@ -195,7 +196,7 @@ function cancel() {
 
     <!-- 预览区 -->
     <div
-      class="relative bg-ink-950/60 grid place-items-center overflow-hidden"
+      class="relative bg-ink-950/60 grid grid-rows-[minmax(0,1fr)] grid-cols-[minmax(0,1fr)] place-items-center overflow-hidden"
       :class="
         isDoc
           ? 'doc-surface'
@@ -252,7 +253,7 @@ function cancel() {
           v-if="isVideo"
           :src="job.result_url"
           :poster="job.thumb_url"
-          class="w-full h-full object-contain bg-black"
+          class="absolute inset-0 w-full h-full object-contain bg-black"
           controls
           playsinline
           preload="metadata"
@@ -316,25 +317,19 @@ function cancel() {
       <!-- 悬浮操作 -->
       <div
         v-if="isDone && job.result_url && !isDoc"
-        class="absolute inset-x-0 bottom-0 p-2 flex items-center gap-1 bg-gradient-to-t from-black/85 to-transparent opacity-0 hover:opacity-100 transition-opacity"
+        class="absolute inset-x-0 p-2 flex items-center gap-1 bg-black/50 sm:opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity"
+        :class="isVideo ? 'top-0' : 'bottom-0'"
       >
         <button class="btn-ghost h-7 px-2 text-[11px]" title="放大查看" @click="emit('preview', props.job)">
-          <Maximize2 class="w-3 h-3" />大图
+          <Maximize2 class="w-3 h-3" />预览
         </button>
-        <button class="btn-ghost h-7 px-2 text-[11px]" @click="emit('useRef', job.result_url!)">
-          <ImageIcon class="w-3 h-3" />用作参考
+        <button v-if="!isVideo||job.thumb_url" class="btn-ghost h-7 px-2 text-[11px]" @click="emit('useRef', isVideo?job.thumb_url!:job.result_url!)">
+          <ImageIcon class="w-3 h-3" />{{isVideo?'封面参考':'用作参考'}}
         </button>
-        <button
-          v-if="isVideo"
-          class="btn-ghost h-7 px-2 text-[11px]"
-          @click="emit('useRef', job.thumb_url || job.result_url!)"
-        >
-          <Film class="w-3 h-3" />设为尾帧
-        </button>
-        <a :href="job.result_url" download target="_blank" class="btn-ghost h-7 px-2 text-[11px]">
+        <a title="下载作品" :href="job.result_url" download target="_blank" class="btn-ghost h-7 px-2 text-[11px]">
           <Download class="w-3 h-3" />
         </a>
-        <button class="btn-ghost h-7 px-2 text-[11px]" @click="copyLink(job.result_url!)">
+        <button v-if="!job.result_url.startsWith('blob:')" class="btn-ghost h-7 px-2 text-[11px]" @click="copyLink(job.result_url!)">
           <Copy class="w-3 h-3" />
         </button>
       </div>

@@ -1,36 +1,16 @@
 <script setup lang="ts">
+
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
-  Activity,
-  Bot,
-  Box,
-  ChevronDown,
-  Clapperboard,
-  Coins,
-  Command,
-  Database,
-  Film,
-  Home,
-  Images,
-  Layers,
-  LayoutDashboard,
-  LogOut,
-  Orbit,
-  PenTool,
-  Plus,
-  RefreshCw,
-  Server,
-  Sparkles,
-  Trophy,
-  UserRound,
-  Wifi,
-  WifiOff,
-  Workflow,
+  ChevronDown, Coins, Command, LayoutDashboard, LogOut, Plus, RefreshCw, Trophy, UserRound, Wifi, WifiOff, Sparkles, LogIn,
 } from 'lucide-vue-next'
 import { useWorkbenchStore } from '@/stores/workbench'
 import { useSseStore } from '@/stores/sse'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
+import StudioSwitch from './StudioSwitch.vue'
+import PosterLab from './home/PosterLab.vue'
+import Achievements from './Achievements.vue'
 import PointsPanel from '@/components/PointsPanel.vue'
 
 const store = useWorkbenchStore()
@@ -42,11 +22,12 @@ const menuOpen = ref(false)
 const menuEl = ref<HTMLElement | null>(null)
 const menuPanel = ref<HTMLElement | null>(null)
 
-const mysqlOk = computed(() => !!store.health?.mysql?.ok)
-const redisOk = computed(() => !!store.health?.redis?.ok)
-const ffmpegOk = computed(() => !!store.health?.ffmpeg?.ok)
-const queueDepth = computed(() => store.health?.redis?.queue_depth ?? 0)
-const readyProviders = computed(() => store.providerStatus.filter((p) => p.ready && p.provider !== 'mock'))
+const poster=ref<InstanceType<typeof PosterLab>>()
+const projectDialog=ref<HTMLDialogElement>()
+const newTitle=ref('')
+const projectBusy=ref(false)
+const isProject=computed(()=>ui.view==='workbench'||ui.view==='agent')
+function closeMenu(){menuOpen.value=false}
 const balance = computed(() => auth.balance)
 const isAdmin = computed(() => auth.user?.role === 'admin')
 
@@ -118,9 +99,10 @@ function toggleMenu() {
 
 onMounted(() => {
   document.addEventListener('mousedown', onDocClick)
-  window.addEventListener('resize', () => (menuOpen.value = false))
+  window.addEventListener('resize', closeMenu)
 })
 onBeforeUnmount(() => {
+  window.removeEventListener('resize',closeMenu)
   document.removeEventListener('mousedown', onDocClick)
 })
 
@@ -137,12 +119,15 @@ async function refresh() {
 }
 
 async function newProject() {
-  const title = window.prompt('新项目名称', `创作 ${store.projects.length + 1}`)
-  if (!title) return
-  await store.createProject(title)
-  ui.ok('已创建项目', title)
+  if(!newTitle.value.trim()||projectBusy.value)return
+  projectBusy.value=true
+  try{await store.createProject(newTitle.value.trim())
+    ui.ok('已创建项目',newTitle.value.trim())
+    projectDialog.value?.close()
+    newTitle.value=''
+  }catch(e){ui.err('创建失败',(e as Error).message)}
+  finally{projectBusy.value=false}
 }
-
 function openPoints() {
   menuOpen.value = false
   ui.openPoints()
@@ -159,133 +144,35 @@ function openAchievements() {
 }
 
 async function logout() {
+  if(auth.visiting && store.jobs.length && !window.confirm('体验作品只保留到刷新或退出。已下载需要保留的作品，确认返回登录页？'))return
   menuOpen.value = false
   await auth.logout()
-  ui.info('已退出登录')
+  location.reload()
 }
 </script>
 
 <template>
-  <header class="relative z-20 flex items-center gap-3 px-4 md:px-5 h-16 border-b border-line/80 bg-ink-900/70 backdrop-blur-xl">
-    <div class="topbar-beam" />
-    <!-- 品牌 -->
-    <button class="flex items-center gap-2.5 shrink-0 group" title="返回首页" @click="ui.goHome()">
-      <div class="relative w-9 h-9 rounded-xl bg-brand-grad grid place-items-center shadow-[0_10px_30px_-12px_rgba(124,92,255,.9)] logo-orbit">
-        <Sparkles class="w-[18px] h-[18px] text-white relative" />
-      </div>
-      <div class="leading-tight hidden md:block text-left">
-        <p class="text-[15px] font-semibold tracking-tight">
-          AI Studio <span class="text-grad font-normal">Workbench</span>
-        </p>
-        <p class="text-[11px] text-faint group-hover:text-muted transition-colors">返回首页 · 图像 / 视频 / 文档生成</p>
-      </div>
-    </button>
+  <header class="studio-top relative z-20 flex items-center gap-1.5 md:gap-3 px-2 md:px-5 h-16 shrink-0 border-b border-line/80 bg-ink-900/70 backdrop-blur-xl">
 
-    <button class="btn-icon shrink-0 hidden md:grid" title="返回首页" @click="ui.goHome()">
-      <Home class="w-4 h-4" />
-    </button>
 
-    <div class="hidden md:flex items-center gap-1 shrink-0">
-      <button
-        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
-        :class="ui.view === 'agent' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
-        title="Agent Studio：可视化智能创作工作流"
-        @click="ui.goAgent()"
-      >
-        <Workflow class="w-3.5 h-3.5" />Agent Studio
-      </button>
-      <button
-        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
-        :class="ui.view === 'gallery' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
-        title="作品画廊：数字资产管理中心"
-        @click="ui.goGallery()"
-      >
-        <Images class="w-3.5 h-3.5" />画廊
-      </button>
-      <button
-        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
-        :class="ui.view === 'modelstudio' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
-        title="3D 模型工坊：上传与展示 GLB / GLTF / OBJ 模型"
-        @click="ui.goModelStudio()"
-      >
-        <Box class="w-3.5 h-3.5" />3D Studio
-      </button>
-      <button
-        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
-        :class="ui.view === 'canvas' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
-        title="AI 画布：无限画布、图层、选区与 AI 编辑"
-        @click="ui.goCanvas()"
-      >
-        <PenTool class="w-3.5 h-3.5" />AI Canvas
-      </button>
-      <button
-        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
-        :class="ui.view === 'astra' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
-        title="Astra：GPT-6.3 Astra 多模态理解体验（未接入演示）"
-        @click="ui.goAstra()"
-      >
-        <Bot class="w-3.5 h-3.5" />Astra
-      </button>
-      <button
-        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
-        :class="ui.view === 'multimodal' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
-        title="多模态实验室：图片 / 视频 / 音频理解与时间轴字幕"
-        @click="ui.goMultimodal()"
-      >
-        <Layers class="w-3.5 h-3.5" />Lab
-      </button>
-      <button
-        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
-        :class="ui.view === 'director' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
-        title="AI Director：专业 AI 导演工作站（分镜 / 故事板 / 时间轴 / 场景角色）"
-        @click="ui.goDirector()"
-      >
-        <Clapperboard class="w-3.5 h-3.5" />Director
-      </button>
-      <button
-        class="flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[12px] transition-colors"
-        :class="ui.view === 'gaussian' ? 'bg-brand/15 text-brand-soft border border-brand/40' : 'text-muted hover:text-txt hover:bg-ink-850 border border-transparent'"
-        title="3D 世界工坊：Gaussian Splatting 场景查看器"
-        @click="ui.goGaussian()"
-      >
-        <Orbit class="w-3.5 h-3.5" />3D World
-      </button>
-    </div>
-
-    <div class="h-8 w-px bg-line/80 mx-1 hidden md:block" />
-
-    <!-- 项目切换 -->
-    <div class="flex items-center gap-2 min-w-0">
-      <select
-        :value="store.currentProjectId"
-        class="input-base h-9 px-2 sm:px-3 bg-ink-850 w-[96px] sm:w-auto sm:max-w-[220px] min-w-0 truncate"
+    <StudioSwitch/>
+    <button v-if="ui.view==='home'" class="poster-nav" @click="poster?.show()"><Sparkles :size="16"/>海报工坊</button>
+    <div v-if="isProject" class="flex items-center gap-1 min-w-0">
+      <select aria-label="当前项目" :value="store.currentProjectId"
+        class="input-base h-9 px-2 sm:px-3 bg-ink-850 w-[96px] sm:w-auto sm:max-w-[142px] min-w-0 truncate"
         @change="store.switchProject(($event.target as HTMLSelectElement).value)"
       >
         <option v-for="p in store.projects" :key="p.id" :value="p.id">{{ p.title }}</option>
       </select>
-      <button class="btn-ghost h-9 px-2.5" title="新建项目" @click="newProject">
+      <button class="btn-ghost h-9 px-2.5" title="新建项目" @click="projectDialog?.showModal()">
         <Plus class="w-4 h-4" />
       </button>
     </div>
 
     <!-- 环境状态 -->
     <div class="ml-auto flex items-center gap-2">
-      <div class="hidden lg:flex items-center gap-1.5 px-2.5 h-8 rounded-lg bg-ink-850 border border-line/80 shrink-0 whitespace-nowrap">
-        <Database class="w-3.5 h-3.5" :class="mysqlOk ? 'text-ok' : 'text-bad'" />
-        <span class="text-[11px] text-muted">MySQL</span>
-      </div>
-      <div class="hidden xl:flex items-center gap-1.5 px-2.5 h-8 rounded-lg bg-ink-850 border border-line/80 shrink-0 whitespace-nowrap">
-        <Server class="w-3.5 h-3.5" :class="redisOk ? 'text-ok' : 'text-bad'" />
-        <span class="text-[11px] text-muted">Redis</span>
-        <span v-if="queueDepth" class="text-[10px] text-aqua">+{{ queueDepth }}</span>
-      </div>
-      <div class="hidden 2xl:flex items-center gap-1.5 px-2.5 h-8 rounded-lg bg-ink-850 border border-line/80 shrink-0 whitespace-nowrap">
-        <Film class="w-3.5 h-3.5" :class="ffmpegOk ? 'text-ok' : 'text-bad'" />
-        <span class="text-[11px] text-muted">FFmpeg</span>
-      </div>
-
       <div
-        class="flex items-center gap-1.5 px-2 md:px-2.5 h-8 rounded-lg border shrink-0 whitespace-nowrap"
+        v-if="isProject && !auth.visiting" class="hidden 2xl:flex items-center gap-1.5 px-2 md:px-2.5 h-8 rounded-lg border shrink-0 whitespace-nowrap"
         :class="sse.connected ? 'bg-ok/10 border-ok/30 text-ok' : 'bg-warn/10 border-warn/30 text-warn'"
         :title="sse.connected ? '实时通道已连接' : '实时通道重连中'"
       >
@@ -293,16 +180,8 @@ async function logout() {
         <span class="text-[11px] hidden xl:inline">{{ sse.connected ? '实时通道已连接' : '重连中…' }}</span>
       </div>
 
-      <div
-        v-if="readyProviders.length"
-        class="hidden xl:flex items-center gap-1 px-2.5 h-8 rounded-lg bg-brand/10 border border-brand/30 text-brand-soft shrink-0 whitespace-nowrap"
-        :title="readyProviders.map((p) => p.detail).join('\n')"
-      >
-        <Activity class="w-3.5 h-3.5" />
-        <span class="text-[11px]">{{ readyProviders.length }} 个厂商已就绪</span>
-      </div>
 
-      <button
+      <button v-if="ui.view==='workbench'"
         class="hidden md:flex items-center gap-2 h-9 pl-2.5 pr-2 rounded-xl border border-line/80 bg-ink-850 text-muted hover:text-txt hover:border-brand/50 transition-colors shrink-0 whitespace-nowrap"
         title="命令面板：切换场景 / 模型、套用示例、刷新"
         @click="ui.togglePalette()"
@@ -314,11 +193,15 @@ async function logout() {
         </span>
       </button>
 
-      <button class="btn-ghost h-9 px-2.5 shrink-0" title="刷新" @click="refresh">
+      <button v-if="isProject" class="btn-ghost max-xl:hidden h-9 px-2.5 shrink-0" title="刷新" @click="refresh">
         <RefreshCw class="w-4 h-4" :class="refreshing ? 'animate-spin' : ''" />
       </button>
 
-      <!-- 积分 + 用户 -->
+      <template v-if="auth.visiting">
+      <span class="guest-tag" title="工作台作品刷新后清空。光影与拼贴可主动保存到本机。">演示空间</span>
+      <button class="btn-ghost px-2.5 h-9 text-xs shrink-0" @click="logout" title="退出体验，返回登录页" aria-label="返回登录页"><LogIn :size="15"/><span class="hidden sm:inline">登录</span></button>
+      </template>
+      <template v-else>
       <div class="h-8 w-px bg-line/80 mx-0.5 hidden sm:block shrink-0" />
 
       <button
@@ -344,8 +227,21 @@ async function logout() {
           <ChevronDown class="w-3.5 h-3.5 text-faint transition-transform" :class="menuOpen ? 'rotate-180' : ''" />
         </button>
       </div>
+      </template>
     </div>
   </header>
+  <PosterLab v-if="ui.view==='home'" ref="poster"/>
+  <Achievements/>
+  <dialog ref="projectDialog" class="project-dialog" @click.self="projectDialog?.close()">
+    <form @submit.prevent="newProject" class="p-6">
+    <h2 class="text-xl font-semibold">新建项目</h2>
+    <input class="input-base px-3 py-3 mt-5" v-model="newTitle" autofocus maxlength="60" placeholder="项目名称" />
+    <div class="flex gap-2 justify-end mt-5">
+      <button type="button" class="btn-ghost" @click="projectDialog?.close()">取消</button>
+      <button class="btn-primary" :disabled="!newTitle.trim()||projectBusy">创建项目</button>
+    </div>
+    </form>
+  </dialog>
 
   <Teleport to="body">
     <div
@@ -402,3 +298,14 @@ async function logout() {
 
   <PointsPanel :open="ui.pointsOpen" @close="ui.closePoints()" />
 </template>
+
+<style scoped>
+.studio-top{background:#0e0e16;backdrop-filter:none;z-index:25;border-color:#ffffff10}
+.guest-tag,.poster-nav{display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:13px;color:#cdc8e9}
+.guest-tag{font-size:12px;color:#c8bbff;border-radius:30px;border:1px solid #af91ff33;background:#b596ff0d;padding:6px 11px}
+.guest-tag:before{content:'';width:6px;height:6px;background:#ac94ff;border-radius:100%}
+.project-dialog{width:min(92vw,380px);margin:auto;border-radius:20px;background:#151520;color:white;border:1px solid #ffffff22}
+.project-dialog::backdrop{background:#090911b8;backdrop-filter:blur(6px)}
+@media(max-width:639px){.poster-nav,.guest-tag:before{display:none}.guest-tag{font-size:11px;padding:5px 8px}}
+@media(max-width:365px){.studio-top select{max-width:65px}.guest-tag{padding:4px}}
+</style>

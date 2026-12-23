@@ -13,13 +13,19 @@ export interface Toast {
 export const useUiStore = defineStore('ui', () => {
   const toasts = ref<Toast[]>([])
   // 积分充值面板是全局弹窗：顶栏、积分不足提示都能打开它
+  const motionRecipe=ref('')
+  const labImport=ref('')
+  const openShelf=ref(false)
+  function openBoard(image=''){labImport.value=image;view.value='board'}
+  function localWorks(){openShelf.value=true;view.value='gallery'}
+  const canvasImport=ref('')
   const pointsOpen = ref(false)
   // 命令面板（Ctrl+K）：顶栏按钮、全局快捷键共用
   const paletteOpen = ref(false)
   // 成就墙（我的创作）：顶栏头像菜单、命令面板共用
   const achievementsOpen = ref(false)
   // 顶层视图：首页 / 工作台 / 管理后台 / Agent Studio / 作品画廊 / 3D 模型工坊 / AI 画布 / Astra 体验 / 多模态实验室 / AI 导演工作站 / 3D 世界工坊
-  const view = ref<'home' | 'workbench' | 'admin' | 'agent' | 'gallery' | 'modelstudio' | 'canvas' | 'astra' | 'multimodal' | 'director' | 'gaussian'>('home')
+  const view = ref<'home' | 'workbench' | 'admin' | 'agent' | 'gallery' | 'modelstudio' | 'canvas' | 'astra' | 'multimodal' | 'director' | 'gaussian' | 'motion' | 'board'>('home')
   // 站点公开配置（后台可改）：公告、是否开放注册、注册赠送积分
   const site = ref<PublicSettings | null>(null)
   const siteName = computed(() => site.value?.site_name || 'AI Studio Workbench')
@@ -50,7 +56,7 @@ export const useUiStore = defineStore('ui', () => {
 
   return {
     toasts,
-    pointsOpen,
+    motionRecipe,localWorks,openShelf,openBoard,labImport,canvasImport,pointsOpen,
     paletteOpen,
     achievementsOpen,
     view,

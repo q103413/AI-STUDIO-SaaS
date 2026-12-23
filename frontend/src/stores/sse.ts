@@ -1,3 +1,4 @@
+import {visiting} from '@/api/experience'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api, getToken } from '@/api'
@@ -15,6 +16,7 @@ export const useSseStore = defineStore('sse', () => {
   let timer: number | null = null
 
   function connect(getProjectId: () => string, onEvent: Handler) {
+    if(visiting.value)return
     handler = onEvent
     open(getProjectId)
   }
@@ -59,6 +61,7 @@ export const useSseStore = defineStore('sse', () => {
   }
 
   function close() {
+    connected.value=false
     if (timer) {
       clearTimeout(timer)
       timer = null

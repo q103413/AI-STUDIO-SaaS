@@ -16,7 +16,7 @@ const emit = defineEmits<{
   (e: 'remove', id: string): void
 }>()
 
-const total = computed(() => Math.max(props.duration, 10))
+const total = computed(() => props.duration || Math.max(props.currentTime, 10))
 
 function pct(t: number): string {
   return `${Math.min(100, Math.max(0, (t / total.value) * 100))}%`
@@ -34,16 +34,27 @@ const ticks = computed(() => {
   for (let i = 0; i <= 10; i++) arr.push((total.value * i) / 10)
   return arr
 })
+function saveSrt(){
+ const stamp=(time:number)=>new Date(Math.round(time*1000)).toISOString().slice(11,23).replace('.',',')
+ const cues=props.subtitles.filter(s=>s.text.trim() && (!props.duration || s.start<props.duration))
+ const text=cues.map((s,i)=>[String(i+1),stamp(s.start)+' --> '+stamp(Math.min(s.end,props.duration||s.end)),s.text.trim()].join('\n')).join('\n\n')
+ if(!text)return
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob(['\uFEFF'+text+'\n'],{type:'application/x-subrip;charset=utf-8'}))
+ a.download='字幕.srt'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+}
 </script>
 
 <template>
   <div class="flex flex-col h-full">
     <div class="flex items-center gap-2 px-3 py-1.5 border-b border-line/70 shrink-0">
-      <span class="text-[11px] font-medium text-txt">时间轴 · 字幕</span>
+      <span class="text-[11px] font-medium text-txt">时间轴</span>
       <span class="text-[10px] text-faint">{{ subtitles.length }} 条字幕</span>
       <button class="btn-ghost h-6 px-2 text-[10.5px] gap-1 ml-auto" title="在当前时间点添加字幕" @click="emit('add', currentTime)">
         <Plus class="w-3 h-3" />添加字幕
-      </button>
+      </button><button class="btn-ghost h-6 px-2 text-xs" :disabled="!subtitles.some(s=>s.text.trim() && (!duration || s.start<duration))" @click="saveSrt">导出 SRT</button>
     </div>
 
     <!-- 轨道 -->
@@ -91,7 +102,7 @@ const ticks = computed(() => {
             <Trash2 class="w-3 h-3" />
           </button>
         </div>
-        <p v-if="!subtitles.length" class="text-[10px] text-faint py-2 text-center">暂无字幕（视频上传后自动加载演示字幕）</p>
+        <p v-if="!subtitles.length" class="text-[10px] text-faint py-2 text-center">拖动时间轴，在播放位置添加字幕</p>
       </div>
     </div>
   </div>

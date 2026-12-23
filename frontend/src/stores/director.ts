@@ -1,3 +1,4 @@
+import {visiting} from '@/api/experience'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api } from '@/api'
@@ -11,7 +12,7 @@ import {
   type SceneItem,
 } from '@/data/directorDefs'
 
-const STORAGE_KEY = 'ai-studio-director'
+const storageKey = () => (visiting.value ? "guest-" : "") + 'ai-studio-director'
 
 interface Persisted {
   brief: string
@@ -31,7 +32,7 @@ function emptyMeta(): DirectorMeta {
 
 function loadPersisted(): Persisted | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(storageKey())
     return raw ? (JSON.parse(raw) as Persisted) : null
   } catch {
     return null
@@ -76,7 +77,7 @@ export const useDirectorStore = defineStore('director', () => {
         scenes: scenes.value,
         characters: characters.value,
       }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+      localStorage.setItem(storageKey(), JSON.stringify(data))
     } catch {
       /* ignore */
     }

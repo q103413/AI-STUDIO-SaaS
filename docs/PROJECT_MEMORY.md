@@ -1,5 +1,19 @@
 # AI Studio Workbench · 项目全量记忆（交接 / 还原手册）
 
+## 第 14 轮 · 浏览器创作空间
+
+更新于 2026-12-23。下面的早期记录保留各轮实现背景。当前使用方式见 [创作指南](CREATIVE_STUDIOS.md)，发布注意事项见 [部署手册](DEPLOY.md)。
+
+- `App.vue` 负责入口和懒加载，`stores/ui.ts` 维护视图与跨页导入。新增 `#demo`、`#board`、`#motion` 三种入口。访问带参数的光影链接时，`labs/recipe.ts` 只读取允许的字段并校验范围。
+- `api/experience.ts` 提供浏览器访客项目、素材、任务与规则分镜。未登录访客不持有账号令牌，不接入账号事件流。真实账号继续使用原来的 API、积分和队列。
+- `components/home/Showreel.vue` 和 `Inspiration.vue` 提供七组主视觉与二十七个模板。场景模板追加在对应场景末尾，保留既有模板编号。
+- `labs/sculpture.ts` 负责空间曲线，`labs/encode.ts` 将 VP8 关键帧按时间戳封装为 WebM。编码完成后验证可解码性与时长。导出与录屏速度无关。
+- `labs/collage.ts` 负责版式、图片裁切和取色。`labs/local.ts` 与 `Shelf.vue` 读写 IndexedDB。只有主动保存的光影静帧和动效带有可重建参数，拼贴保存为合成图。
+- 本轮无需数据库迁移。新增前端依赖见锁文件。回归脚本为 `scripts/smoke-studios.py`，使用隔离的 Chrome 上下文。
+
+## 历史交接记录
+
+
 > 这份文档的唯一目的：**换一台机器、换一个人、过半年回来，只看这一个文件就能把这个项目完整跑起来并继续迭代。**
 > 最后更新：2026-12-22（第 1～12 轮迭代全部完成，第 12 轮含 3D Model Studio / AI Canvas / Astra / Multimodal Lab / AI Director / 3D World Studio 六模块）。命令、端口、账号、坑点都以本文为准；与代码冲突时以代码为准，并回来更新本文。
 

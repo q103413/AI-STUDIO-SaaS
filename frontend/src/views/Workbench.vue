@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {visiting} from '@/api/experience'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   ArrowUpDown,
@@ -8,7 +9,6 @@ import {
   Image as ImageIcon,
   Layers,
   LayoutGrid,
-  Lightbulb,
   Loader2,
   Maximize2,
   Megaphone,
@@ -18,7 +18,6 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Search,
-  Shuffle,
   Sparkles,
   Star,
   Video as VideoIcon,
@@ -30,16 +29,13 @@ import TopBar from '@/components/TopBar.vue'
 import ModelPicker from '@/components/ModelPicker.vue'
 import DynamicParamForm from '@/components/DynamicParamForm.vue'
 import PromptComposer from '@/components/PromptComposer.vue'
-import ScenarioGallery from '@/components/ScenarioGallery.vue'
-import ScenarioHero from '@/components/ScenarioHero.vue'
 import ExampleLibrary from '@/components/ExampleLibrary.vue'
 import CommandPalette from '@/components/CommandPalette.vue'
 import Lightbox from '@/components/Lightbox.vue'
 import JobCard from '@/components/JobCard.vue'
 import AssetPanel from '@/components/AssetPanel.vue'
 import StoryboardPanel from '@/components/StoryboardPanel.vue'
-import WelcomeBanner from '@/components/WelcomeBanner.vue'
-import Achievements from '@/components/Achievements.vue'
+
 import { STATUS_META, useWorkbenchStore } from '@/stores/workbench'
 import { useSseStore } from '@/stores/sse'
 import { useUiStore } from '@/stores/ui'
@@ -69,11 +65,13 @@ const fullscreen = ref(false)
 /** 生成历史抽屉 */
 const historyOpen = ref(false)
 const announceOpen = ref(true)
-/** 当前场景（顶部大图与场景库共用一个，保证两边同步） */
-const activeSceneId = computed(() => store.activeSceneId)
-/** 鼠标划过场景库时先在大图上预览，移开就回到已选场景 */
-const previewSceneId = ref('')
-const heroSceneId = computed(() => previewSceneId.value || store.activeSceneId)
+
+
+const suggestions = computed(() => {
+  const type=store.taskFilter==='all'?store.selectedModel?.task_type:store.taskFilter
+  const options=EXAMPLES.filter(e=>e.kind===type)
+  return [...options.filter(e=>e.scenarioId===store.activeSceneId),...options.filter(e=>e.scenarioId!==store.activeSceneId)].slice(0,6)
+})
 /** 示例库（标签筛选 + 图片网格） */
 const libraryOpen = ref(false)
 const libraryScene = ref('')
@@ -175,7 +173,14 @@ onMounted(async () => {
       if (pe.exampleId) {
         const ex = EXAMPLES.find((x) => x.id === pe.exampleId)
         const s = ex ? SCENARIOS.find((x) => x.id === ex.scenarioId) : undefined
-        if (ex && s) await onApplyScenario({ scenario: s, template: ex.template, kind: ex.kind })
+        if (ex && s) await onApplyScenario({ scenario: s, template: { ...ex.template, prompt: pe.prompt ?? ex.template.prompt }, kind: ex.kind })
+      }
+      if(pe.rework){
+        store.applyPreset(pe.rework)
+        await nextTick()
+        composer.value?.setPrompt(pe.rework.prompt)
+        composer.value?.setStyle(pe.rework.style||'')
+        Object.assign(params,pe.rework.params||{})
       }
       store.pendingEntry = null
     }
@@ -199,8 +204,16 @@ async function onSubmit(payload: { prompt: string; negative: string; style: stri
       ref_images: refImages.value,
       ratio: params.ratio ? String(params.ratio) : undefined,
     })
+    store.taskFilter='all'
+    jobQuery.value=''
+    favOnly.value=false
     me.recordGeneration()
-    ui.ok('任务已提交', `${res.model.display_name} · 扣除 ${res.points_cost} 积分，余额 ${res.balance}`)
+    if(auth.visiting){
+      ui.ok('已完成本机演示','刷新页面前请下载需要保留的作品')
+      await nextTick()
+      canvasEl.value?.scrollTo({top:0})
+      canvasEl.value?.scrollIntoView({block:'nearest',behavior:'smooth'})
+    }else ui.ok('任务已提交', `${res.model.display_name} · 扣除 ${res.points_cost} 积分，余额 ${res.balance}`)
     if (!res.provider_ready) ui.info('该模型 Key 未配置', '可在项目根目录 .env 中填写后重启后端')
     composer.value?.clear()
     refImages.value = []
@@ -276,7 +289,8 @@ async function onRetry(id: string) {
 
 function onUseRef(url: string) {
   const max = model.value?.capabilities.max_ref_images ?? 0
-  if (refImages.value.length >= Math.max(max, 1)) {
+  if (!max) {ui.info('当前模型不支持参考图，请先切换到支持图片输入的模型');return}
+  if (refImages.value.length >= max) {
     ui.info('参考图已满', `当前模型最多 ${max} 张`)
     return
   }
@@ -303,7 +317,7 @@ const filters: { key: 'all' | 'image' | 'video' | 'doc'; label: string }[] = [
 ]
 
 /* ---------- 画布：关键词搜索 / 排序 / 滚动 ---------- */
-const FAV_JOBS_KEY = 'ai-studio-fav-jobs'
+const FAV_JOBS_KEY = ((visiting.value?'guest-':'')+'ai-studio-fav-jobs')
 
 function loadFavJobs(): Set<string> {
   try {
@@ -511,6 +525,7 @@ function isTypingTarget(el: EventTarget | null) {
 }
 
 function onGlobalKey(e: KeyboardEvent) {
+  if(document.querySelector('dialog[open]'))return
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
     ui.togglePalette()
@@ -539,6 +554,7 @@ onBeforeUnmount(() => {
 
 /* ---------- 场景模板套用 ---------- */
 async function onApplyScenario(p: { scenario: Scenario; template: ScenarioTemplate; kind: TaskType }) {
+  if(store.taskFilter!=='all') store.taskFilter=p.kind
   store.setScene(p.scenario.id)
   me.recordScene(p.scenario.id)
   store.applyPreset({
@@ -562,13 +578,6 @@ async function onApplyScenario(p: { scenario: Scenario; template: ScenarioTempla
   ui.ok('模板已套用', preset.title)
 }
 
-/* ---------- 顶部大图的三个动作 ---------- */
-function onHeroApply(id: string) {
-  const s = SCENARIOS.find((x) => x.id === id)
-  const t = s?.templates[0]
-  if (!s || !t) return
-  void onApplyScenario({ scenario: s, template: t, kind: t.kind ?? s.kind })
-}
 
 function onHeroOpenTemplates(id: string) {
   store.setScene(id)
@@ -577,14 +586,14 @@ function onHeroOpenTemplates(id: string) {
 </script>
 
 <template>
-  <div class="h-screen w-screen flex flex-col overflow-hidden bg-ink-950 aurora">
+  <div class="h-[100dvh] w-screen flex flex-col overflow-hidden bg-ink-950 aurora">
     <TopBar />
 
     <div class="flex-1 min-h-0 flex relative">
       <!-- 窄屏遮罩 -->
       <div
         v-if="drawer"
-        class="md:hidden absolute inset-0 z-30 bg-black/60 backdrop-blur-sm"
+        class="xl:hidden absolute inset-0 z-30 bg-black/60 backdrop-blur-sm"
         @click="drawer = null"
       />
 
@@ -633,17 +642,17 @@ function onHeroOpenTemplates(id: string) {
             v-if="model && !model.provider_ready"
             class="rounded-xl border border-warn/30 bg-warn/10 px-2.5 py-2 text-[11px] text-warn leading-relaxed"
           >
-            该模型所属厂商 Key 未配置，提交会失败。请在 <span class="font-mono">C:\aistudio\.env</span> 填写后重启后端。
+            该模型暂未接入，请切换至本地模拟模型体验生成。
           </div>
           <div v-else class="flex items-center gap-1.5 text-[11px] text-faint">
             <Zap class="w-3 h-3 text-ok" />
-            {{ model?.provider === 'mock' ? '本地模拟引擎，不消耗额度' : '适配器已就绪' }}
+            {{ model?.provider === 'mock' ? '演示引擎' : '适配器已就绪' }}
           </div>
         </div>
       </aside>
 
       <!-- 中栏 -->
-      <main class="flex-1 min-w-0 flex flex-col relative">
+      <main class="studio-center flex-1 min-w-0 flex flex-col relative">
         <!-- 站点公告（后台「系统配置」里填写） -->
         <div
           v-if="ui.announcement && announceOpen"
@@ -655,27 +664,18 @@ function onHeroOpenTemplates(id: string) {
             <X class="w-3 h-3" />
           </button>
         </div>
-        <WelcomeBanner
-          :username="auth.user?.username ?? ''"
-          :display-name="auth.displayName"
-          @random="onPaletteRandom"
-          @inspire="composer?.inspire()"
-          @library="openLibrary('')"
-        />
-        <ScenarioHero
-          v-if="store.mode === 'free'"
-          :scene-id="heroSceneId"
-          @select="onSelectScene"
-          @apply="onHeroApply"
-          @open-templates="onHeroOpenTemplates"
-        />
-        <ScenarioGallery
-          v-if="store.mode === 'free'"
-          :active-id="activeSceneId"
-          @activate="onSelectScene"
-          @preview="previewSceneId = $event"
-          @open="openLibrary"
-        />
+
+        <div class="flex gap-2 px-3 pt-2 xl:hidden text-xs">
+          <button class="md:hidden btn-ghost h-8 text-xs" @click="toggleDrawer('left')"><Wand2 :size="14"/>{{model?.display_name || '选择模型'}}</button>
+          <button class="ml-auto btn-ghost h-8 text-xs" @click="toggleDrawer('right')"><ImageIcon :size="14"/>素材库</button>
+        </div>
+        <div v-if="store.mode==='free'" class="scene-strip">
+          <button class="all-scenes" @click="openLibrary('')"><LayoutGrid :size="17"/>模板库</button>
+          <button v-for="scene in SCENARIOS" :key="scene.id" :aria-pressed="store.activeSceneId===scene.id" @click="onHeroOpenTemplates(scene.id)">
+            <img :src="'/heroes/'+scene.id+'.jpg'" alt=""><span>{{scene.name}}</span>
+          </button>
+        </div>
+        <div v-if="auth.visiting && store.mode==='free'" class="text-xs px-4 pb-2 text-brand-soft">{{ model?.task_type==='image'?'图像体验 · 上传参考图或按关键词匹配示例底图，按比例裁切。':model?.task_type==='video'?'动效体验 · 文字决定粒子配色，在浏览器中逐帧生成无声动画。':'写作体验 · 将主题分段整理为 Markdown 提纲。' }} 仅本次浏览有效。</div>
         <PromptComposer
           v-if="store.mode === 'free'"
           ref="composer"
@@ -696,7 +696,7 @@ function onHeroOpenTemplates(id: string) {
         />
 
         <!-- 画布工具条 -->
-        <div class="flex items-center gap-2 px-5 h-11 border-b border-line/60 bg-ink-900/30">
+        <div class="result-tools flex shrink-0 overflow-x-auto whitespace-nowrap items-center gap-2 px-3 h-12 border-b border-line/60 bg-ink-900/30">
           <div class="flex items-center gap-1">
             <button
               v-for="f in filters"
@@ -801,7 +801,7 @@ function onHeroOpenTemplates(id: string) {
         </div>
 
         <!-- 任务画布 -->
-        <div ref="canvasEl" class="flex-1 min-h-0 overflow-y-auto px-5 py-4" @scroll.passive="onCanvasScroll">
+        <div ref="canvasEl" class="flex-1 min-h-0 overflow-y-auto px-4 py-4" @scroll.passive="onCanvasScroll">
           <div v-if="store.loading.jobs && !store.jobs.length" class="columns-1 lg:columns-2 2xl:columns-3 gap-4">
             <div v-for="i in 6" :key="i" class="mb-4 rounded-2xl h-64 skeleton" />
           </div>
@@ -831,51 +831,19 @@ function onHeroOpenTemplates(id: string) {
             <button class="btn-ghost h-7 px-3 text-[11.5px]" @click="jobQuery = ''">清空搜索</button>
           </div>
 
-          <div v-else class="h-full min-h-[340px] flex flex-col items-center justify-center gap-4 text-center px-4">
-            <div class="relative">
-              <div class="absolute inset-0 -m-4 rounded-full bg-brand/20 blur-2xl animate-breathe pointer-events-none" />
-              <div class="relative w-16 h-16 rounded-2xl bg-brand/10 border border-brand/25 grid place-items-center aurora-ring shadow-glow">
-                <Sparkles class="w-7 h-7 text-brand-soft" />
-              </div>
-            </div>
-            <div>
-              <p class="text-[15px] font-semibold text-txt">开始你的第一次创作</p>
-              <p class="text-[12px] text-faint mt-1.5 leading-relaxed max-w-[360px]">
-                套用场景模板、写一句提示词，或交给「手气不错」随机来一发，30 秒内就能看到第一张成品。
-              </p>
-            </div>
 
-            <div class="flex flex-wrap items-center justify-center gap-2.5">
-              <button class="cta-card flex items-center gap-2 h-11 pl-3 pr-4 rounded-xl border border-warn/30 bg-warn/10 text-[12.5px] text-warn" @click="onPaletteRandom">
-                <Shuffle class="w-4 h-4" />
-                <span class="font-medium">手气不错</span>
-              </button>
-              <button class="cta-card flex items-center gap-2 h-11 pl-3 pr-4 rounded-xl border border-brand/30 bg-brand/10 text-[12.5px] text-brand-soft" @click="openLibrary('')">
-                <LayoutGrid class="w-4 h-4" />
-                <span class="font-medium">逛示例库</span>
-              </button>
-              <button
-                v-if="store.mode === 'free'"
-                class="cta-card flex items-center gap-2 h-11 pl-3 pr-4 rounded-xl border border-aqua/30 bg-aqua/10 text-[12.5px] text-aqua"
-                @click="composer?.inspire()"
-              >
-                <Lightbulb class="w-4 h-4" />
-                <span class="font-medium">来点灵感</span>
-              </button>
-              <button
-                v-else
-                class="cta-card flex items-center gap-2 h-11 pl-3 pr-4 rounded-xl border border-aqua/30 bg-aqua/10 text-[12.5px] text-aqua"
-                @click="store.mode = 'free'"
-              >
-                <Layers class="w-4 h-4" />
-                <span class="font-medium">切自由创作</span>
+          <section v-else class="suggestions">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="font-semibold">从一个模板开始</h2>
+              <button class="text-xs text-brand-soft" @click="openLibrary('')">浏览全部 {{EXAMPLES.length}} 个模板 →</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <button v-for="item in suggestions" :key="item.id" @click="onLibraryApply(item)">
+                <img :src="item.thumb || '/heroes/'+item.scenarioId+'.jpg'" alt="">
+                <span>{{item.template.title}}</span>
               </button>
             </div>
-
-            <p class="text-[11px] text-faint flex items-center justify-center gap-1.5 flex-wrap">
-              按 <span class="kbd">Ctrl</span> + <span class="kbd">K</span> 打开命令面板 · 按 <span class="kbd">/</span> 聚焦输入框
-            </p>
-          </div>
+          </section>
         </div>
 
         <!-- 回到顶部 -->
@@ -896,11 +864,11 @@ function onHeroOpenTemplates(id: string) {
         :class="drawer === 'right' ? 'drawer-open' : rightCollapsed ? 'hidden' : 'hidden xl:flex'"
       >
         <div class="xl:hidden flex items-center justify-between px-3 h-10 border-b border-line/70 shrink-0">
-          <span class="section-title">资产库</span>
+          <span class="section-title">项目素材 · {{store.assets.length}}</span>
           <button class="btn-icon" @click="drawer = null"><X class="w-4 h-4" /></button>
         </div>
         <div class="hidden xl:flex items-center justify-between px-3 h-10 border-b border-line/70 shrink-0">
-          <span class="section-title">资产库</span>
+          <span class="section-title">项目素材 · {{store.assets.length}}</span>
           <button class="btn-icon" title="收起资产面板" @click="toggleRight">
             <PanelRightClose class="w-4 h-4" />
           </button>
@@ -1002,6 +970,20 @@ function onHeroOpenTemplates(id: string) {
     </Teleport>
 
     <!-- 成就墙：我的创作 -->
-    <Achievements />
+
   </div>
 </template>
+<style scoped>
+.studio-center{background:linear-gradient(180deg,#141420,#0c0c14 58%);overflow-y:auto}
+.scene-strip{display:grid;grid-template-columns:repeat(9,minmax(64px,1fr));padding:16px;gap:7px;overflow-x:auto;flex:none}
+.scene-strip button,.suggestions .grid button{border-radius:12px;overflow:hidden;position:relative;isolation:isolate;border:1px solid #ffffff18;height:72px;font-size:12px;color:white}
+.scene-strip button:hover,.scene-strip button[aria-pressed=true],.suggestions .grid button:hover{border-color:#bc9dff}
+.scene-strip img,.suggestions img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:71%;z-index:-1;transition:.3s}
+.scene-strip button:hover img,.suggestions button:hover img{transform:scale(1.1)}
+.scene-strip span,.suggestions span{position:absolute;bottom:0;left:0;right:0;padding:25px 0 7px;background:linear-gradient(transparent,#050510ed)}
+.all-scenes{display:grid;place-content:center;justify-items:center;gap:6px;background:#29223f}
+.suggestions{max-width:950px;margin:auto;padding:6px 0 20px}
+.suggestions .grid button{height:auto;aspect-ratio:1.65}
+.suggestions span{text-align:left;padding:36px 12px 10px;font-size:13px}
+@media(max-width:768px),(max-height:730px){.scene-strip{padding:10px}.scene-strip button{height:52px}.studio-center>div.overflow-y-auto{min-height:260px}}
+</style>

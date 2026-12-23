@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {copyText} from '@/copyText'
 import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   Boxes,
@@ -18,6 +19,7 @@ import {
   X,
   Zap,
 } from 'lucide-vue-next'
+import StartCards from '@/components/StartCards.vue'
 import { VueFlow, Panel } from '@vue-flow/core'
 import type { NodeTypesObject, NodeMouseEvent } from '@vue-flow/core'
 import { Background } from '@vue-flow/background'
@@ -56,18 +58,19 @@ const GEN_TASK: Record<string, TaskType> = { image_gen: 'image', video_gen: 'vid
 const wfName = ref('')
 const brief = ref('')
 const planning = ref(false)
-const leftOpen = ref(true)
-const rightOpen = ref(true)
+const flow=ref<InstanceType<typeof VueFlow>>()
+const leftOpen = ref(window.innerWidth>960)
+const rightOpen = ref(window.innerWidth>=1280)
 const runningStart = ref(0)
 
 const paletteVisible = ref(false)
 const templatesOpen = ref(false)
-const runPanelOpen = ref(true)
+const runPanelOpen = ref(false)
 
 const TEMPLATES = [
-  { id: 'car', name: '高端汽车宣传', desc: '图片 + 视频 + 文案', brief: '帮我制作一套高端汽车品牌宣传素材' },
-  { id: 'ecom', name: '电商商品图', desc: '主图 + 场景图', brief: '为一款护肤品制作电商主图和场景图' },
-  { id: 'short', name: '短视频脚本', desc: '分镜 + 视频 + 文案', brief: '为一个美食探店短视频制作分镜、视频和文案' },
+  { id: 'fantasy', name: '奇幻电影预告', desc: '图片 + 视频 + 文案', brief: '制作云海飞鱼的电影海报图片、短视频预告和宣传文案' },
+  { id: 'ecom', name: '香氛视觉设计', desc: '产品主图', brief: '为一款香水制作电影感的电商主图' },
+  { id: 'short', name: '节气短视频', desc: '视频 + 文案', brief: '为冬至汤圆制作节日短视频和文案' },
   { id: 'doc', name: '文档方案', desc: '文档 + 配图', brief: '写一份 AI 产品发布会策划方案并配封面图' },
 ]
 
@@ -96,11 +99,18 @@ function onSave() {
   wf.saveWorkflow()
 }
 
+const samples=TEMPLATES.slice(0,3).map((t,i)=>({name:t.name,caption:t.desc,src:['/heroes/sky.webp','/heroes/ecom.jpg','/thumbs/guochao-1.jpg'][i]}))
+function fitPlan(){
+ if(window.innerWidth<=960)leftOpen.value=false
+ setTimeout(()=>flow.value?.fitView({padding:.14}),130)
+}
 function loadTpl(t: (typeof TEMPLATES)[number]) {
   newBlank()
+  brief.value=t.brief
   wfName.value = t.name
   syncName()
   wf.planWorkflow(t.brief)
+  fitPlan()
   templatesOpen.value = false
 }
 
@@ -111,6 +121,7 @@ function onPlan() {
   }
   if (!wf.currentId) newBlank()
   wf.planWorkflow(brief.value.trim())
+  fitPlan()
 }
 
 /* ---------- 执行：真实提交 job，不伪造进度 ---------- */
@@ -222,35 +233,45 @@ async function runWorkflow() {
     return
   }
   if (!wf.currentId) newBlank()
+  runPanelOpen.value=true
+  const order=topologicalOrder()
+  if(order.length!==wf.nodes.length){
+    ui.err('节点存在循环连接，请断开回路后再运行')
+    return
+  }
   wf.running = true
   runningStart.value = performance.now()
   wf.resetRunState()
   wf.clearLogs()
-  const order = topologicalOrder()
+
   wf.pushLog('info', `开始执行，共 ${order.length} 个节点（拓扑顺序）`)
   for (const node of order) {
     const cap = NODE_CAPABILITIES[node.type as WorkflowNodeType]
     const label = nodeTheme(node.type as WorkflowNodeType).label
-    if (['start', 'input', 'prompt', 'output'].includes(node.type)) {
+    const blocked=wf.edges.some(edge=>edge.target===node.id&&wf.nodes.some(n=>n.id===edge.source&&n.data.status==='failed'))
+    if(blocked) {
+      wf.setNodeStatus(node.id,'failed',{error:'上游节点失败，已跳过'})
+      wf.pushLog('warn',label+' · 上游节点失败，已跳过')
+    } else if (['start', 'input', 'prompt', 'output'].includes(node.type)) {
       wf.setNodeStatus(node.id, 'success')
       wf.pushLog('ok', `${label}：编排节点通过`)
     } else if (!cap.executable) {
       wf.setNodeStatus(node.id, 'failed', { error: cap.note })
-      wf.pushLog('warn', `${label}：${cap.note}（不假装执行成功）`)
+      wf.pushLog('warn', `${label}：${cap.note}`)
     } else {
       await runGenNode(node)
     }
   }
   wf.running = false
   const sec = ((performance.now() - runningStart.value) / 1000).toFixed(1)
-  wf.pushLog('ok', `执行结束，耗时 ${sec}s`)
+  if(wf.nodes.some(n=>n.data.status==='failed'))wf.pushLog('warn','有节点未完成，请查看执行记录')
+  else wf.pushLog('ok', `执行结束，耗时 ${sec}s`)
 }
 
 function copyWorkflow() {
   if (!wf.nodes.length) return
-  navigator.clipboard
-    .writeText(JSON.stringify({ name: wfName.value, nodes: wf.nodes, edges: wf.edges }, null, 2))
-    .then(() => ui.ok('工作流 JSON 已复制（可交给后端落库）'))
+  copyText(JSON.stringify({ name: wfName.value, nodes: wf.nodes, edges: wf.edges }, null, 2))
+    .then(() => ui.ok('工作流 JSON 已复制'))
     .catch(() => ui.err('复制失败'))
 }
 
@@ -281,8 +302,8 @@ onBeforeUnmount(() => sse.close())
     <TopBar />
 
     <!-- 工作流工具栏 -->
-    <div class="flex items-center gap-2 px-3 md:px-4 h-14 border-b border-line/70 bg-ink-900/50 shrink-0">
-      <div class="flex items-center gap-2 min-w-0">
+    <div class="flex overflow-x-auto items-center gap-2 px-3 md:px-4 h-14 border-b border-line/70 bg-ink-900/50 shrink-0">
+      <div class="flex items-center gap-2 shrink-0">
         <WorkflowIcon class="w-4 h-4 text-brand-soft shrink-0" />
         <input
           v-model="wfName"
@@ -319,7 +340,7 @@ onBeforeUnmount(() => sse.close())
         </button>
       </div>
 
-      <div class="ml-auto flex items-center gap-2 shrink-0">
+      <div class="ml-auto flex items-center gap-2 shrink-0 max-sm:sticky max-sm:right-0 max-sm:z-10 max-sm:pl-2 max-sm:bg-ink-900">
         <button
           class="flex items-center gap-1.5 h-8 px-3 rounded-lg text-[12px] font-medium bg-brand-grad text-white shadow-[0_8px_24px_-10px_rgba(124,92,255,.9)] hover:brightness-110 transition disabled:opacity-50"
           :disabled="wf.running"
@@ -333,7 +354,8 @@ onBeforeUnmount(() => sse.close())
     </div>
 
     <!-- 主体 -->
-    <div class="flex-1 min-h-0 flex">
+    <div class="agent-wrap relative flex-1 min-h-0 flex">
+      <button v-if="leftOpen" class="absolute left-[244px] top-3 z-20 min-[961px]:hidden btn-ghost h-8 w-8" title="关闭节点栏" @click="leftOpen=false"><X class="w-4 h-4"/></button>
       <!-- 左栏 -->
       <aside
         class="shrink-0 border-r border-line/70 bg-ink-900/40 flex-col overflow-hidden"
@@ -395,7 +417,7 @@ onBeforeUnmount(() => sse.close())
             >
               <Boxes class="w-3.5 h-3.5 shrink-0 text-faint" />
               <span class="min-w-0 truncate flex-1">{{ w.name }}</span>
-              <span class="text-[10px] text-faint shrink-0">{{ w.nodes.length }} 节点</span>
+              <span class="text-[10px] text-faint shrink-0">{{ w.id===wf.currentId ? wf.nodes.length : w.nodes.length }} 节点</span>
               <button
                 class="opacity-0 group-hover:opacity-100 text-faint hover:text-bad shrink-0"
                 title="删除"
@@ -433,7 +455,7 @@ onBeforeUnmount(() => sse.close())
 
       <!-- 画布 -->
       <div class="flex-1 min-w-0 relative">
-        <VueFlow
+        <VueFlow ref="flow"
           :nodes="(wf.nodes as any)"
           :edges="(wf.edges as any)"
           :node-types="nodeTypes"
@@ -462,28 +484,22 @@ onBeforeUnmount(() => sse.close())
               <span>{{ wf.edges.length }} 连线</span>
             </div>
           </Panel>
-          <!-- 空态 -->
-          <Panel position="top-left">
-            <div v-if="!wf.nodes.length" class="max-w-[300px] rounded-xl border border-line/70 bg-ink-900/85 p-4 backdrop-blur pointer-events-none">
-              <p class="text-[13px] font-medium mb-1">开始搭建你的创作工作流</p>
-              <p class="text-[11px] text-muted leading-relaxed">
-                从左侧点击节点添加到画布，或在上方让 Agent 根据一句话需求自动规划。拖拽节点间的圆点完成连线。
-              </p>
-            </div>
-          </Panel>
         </VueFlow>
-
+        <div v-if="!wf.nodes.length" class="absolute inset-x-0 top-14 bottom-4 lg:bottom-28 overflow-y-auto flex px-6 py-2 lg:px-12">
+         <StartCards title="从一段创意到完整作品" note="选择模板搭建流程，拖动节点调整布局。点击节点查看配置，运行后在下方查看记录。" :entries="samples" @select="i=>loadTpl(TEMPLATES[i])"/>
+        </div>
+        <button v-if="wf.selectedNodeId && !rightOpen" class="absolute top-14 right-3 z-10 btn-ghost" @click="rightOpen=true">节点属性</button>
+        <button v-if="leftOpen" class="absolute top-3 left-1 z-20 btn-ghost h-8 w-8 hidden min-[961px]:grid" title="收起节点栏" @click="leftOpen=false"><X class="w-4 h-4"/></button>
         <!-- 移动端左栏开关 -->
         <button v-if="!leftOpen" class="absolute top-3 left-3 z-10 btn-ghost h-8 px-2 text-[11px]" @click="leftOpen = true">
           <ChevronRight class="w-3.5 h-3.5" />节点
         </button>
-        <button v-if="leftOpen" class="absolute top-3 left-[244px] z-10 btn-ghost h-7 w-7 hidden lg:grid" title="收起" @click="leftOpen = false">
-          <X class="w-3.5 h-3.5" />
-        </button>
+
       </div>
 
       <!-- 右栏：属性 -->
-      <aside class="shrink-0 border-l border-line/70 w-[280px] hidden xl:flex flex-col" :class="rightOpen ? 'flex' : 'hidden'">
+      <aside class="shrink-0 border-l bg-ink-900 border-line/70 w-[280px] flex-col" :class="rightOpen ? 'flex' : 'hidden'">
+        <button class="btn-ghost h-9 shrink-0" @click="rightOpen=false">收起属性面板 ×</button>
         <InspectorPanel />
       </aside>
     </div>

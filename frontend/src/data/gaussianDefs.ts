@@ -64,6 +64,10 @@ export const ACCEPTED_EXTENSIONS = ['.ply', '.splat', '.ksplat'] as const
 /** 内置演示场景（程序化生成，非照片扫描重建） */
 export const DEMO_SCENES: GaussianScene[] = [
   {
+    id:'demo-saturn',name:'鎏金星环 · 行星',source:'demo',path:'/splats/saturn.splat',
+    format:'splat',size:1107200,favorite:false,addedAt:0,
+  },
+  {
     id: 'demo-nebula',
     name: '环形星云 · 演示场景',
     source: 'demo',

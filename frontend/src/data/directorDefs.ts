@@ -156,3 +156,12 @@ export function buildEmptyDemo(): { meta: DirectorMeta; scenes: SceneItem[]; cha
   const characters: CharacterItem[] = [{ id: uid('ch'), name: '主体', role: '主角', desc: '', tone: 0 }]
   return { meta, scenes, characters }
 }
+
+// 仅作为预演用的静帧参考，和真实输出分开。
+export function frameStill(brief:string,index:number){
+ const list=/剑|武侠|竹林/.test(brief)?['/heroes/comic.jpg','/thumbs/comic-1.jpg','/thumbs/comic-2.jpg','/thumbs/portrait-3.jpg']:
+ /产品|品牌|护肤|广告|球鞋/.test(brief)?['/heroes/ecom.jpg','/thumbs/ecom-1.jpg','/thumbs/ecom-2.jpg','/thumbs/ecom-3.jpg']:
+ /云海|飞鱼|旅人|天空/.test(brief)?['/thumbs/music-1.jpg','/heroes/sky.webp','/thumbs/music-1.jpg','/heroes/sky.webp']:
+ ['/thumbs/music-2.jpg','/heroes/finance.jpg','/heroes/portrait.jpg','/thumbs/music-1.jpg']
+ return list[index%list.length]
+}

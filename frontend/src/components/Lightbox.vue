@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {copyText} from '@/copyText'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ChevronLeft,
@@ -59,7 +60,7 @@ function jump(i: number) {
 async function copyLink() {
   if (!current.value) return
   try {
-    await navigator.clipboard.writeText(current.value.url)
+    await copyText(current.value.url)
     ui.ok('链接已复制')
   } catch {
     ui.err('复制失败')
@@ -68,7 +69,8 @@ async function copyLink() {
 
 function useRef() {
   if (!current.value) return
-  emit('useRef', current.value.url)
+  if(current.value.type==='video' && !current.value.poster){ui.info('视频没有可用封面');return}
+  emit('useRef', current.value.type==='video'?current.value.poster!:current.value.url)
 }
 
 function onKey(e: KeyboardEvent) {

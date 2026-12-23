@@ -45,7 +45,7 @@ function isSelectActive(spec: ParamSpec, optValue: unknown): boolean {
   <div class="flex flex-col gap-3">
     <div class="flex items-center justify-between">
       <span class="section-title">参数</span>
-      <span class="text-[11px] text-faint">由模型 capabilities 动态渲染</span>
+      <span class="text-[11px] text-faint">根据所选模型调整</span>
     </div>
 
     <div v-if="!model" class="text-xs text-faint py-6 text-center">先选择一个模型</div>

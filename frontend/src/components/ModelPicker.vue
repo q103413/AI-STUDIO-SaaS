@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {visiting} from '@/api/experience'
+
 import { computed, ref } from 'vue'
 import { FileText, Image as ImageIcon, KeyRound, Search, Video } from 'lucide-vue-next'
 import { useWorkbenchStore, PROVIDER_LABEL } from '@/stores/workbench'
@@ -9,7 +11,7 @@ const keyword = ref('')
 
 const filtered = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
-  if (!kw) return store.groupedModels
+  if (!kw) return [...store.groupedModels].sort((a,b)=>Number(b.provider==='mock')-Number(a.provider==='mock'))
   return store.groupedModels
     .map((g) => ({
       ...g,
@@ -23,7 +25,14 @@ const filtered = computed(() => {
     .filter((g) => g.models.length)
 })
 
+function switchType(type: string) {
+  keyword.value=''
+  const list=store.models.filter(m=>m.task_type===type)
+  const chosen=list.find(m=>m.provider==='mock')??list.find(m=>m.provider_ready)??list[0]
+  if(chosen) pick(chosen)
+}
 function pick(m: AIModel) {
+  store.taskFilter='all'
   store.selectedModelId = m.id
 }
 </script>
@@ -31,10 +40,15 @@ function pick(m: AIModel) {
 <template>
   <div class="flex flex-col gap-2">
     <div class="flex items-center justify-between">
-      <span class="section-title">模型</span>
+      <span class="section-title">选择模型</span>
       <span class="text-[11px] text-faint">{{ store.models.length }} 个已启用</span>
     </div>
 
+    <div class="flex gap-1">
+      <button v-for="(name,type) in {image:'图像',video:'视频',doc:'文档'}" :key="type"
+        class="flex-1 rounded-lg py-1.5 text-xs" :class="store.selectedModel?.task_type===type?'bg-brand/20 text-brand-soft':'text-muted bg-ink-800 hover:text-white'"
+        @click="switchType(type)">{{name}}</button>
+    </div>
     <div class="relative">
       <Search class="w-3.5 h-3.5 text-faint absolute left-3 top-1/2 -translate-y-1/2" />
       <input
@@ -44,7 +58,8 @@ function pick(m: AIModel) {
       />
     </div>
 
-    <div class="max-h-[38vh] overflow-y-auto pr-1 flex flex-col gap-3">
+    <p class="text-xs text-brand-soft truncate">当前 · {{store.selectedModel?.display_name || '加载中'}}</p>
+    <div class="max-h-[32vh] overflow-y-auto pr-1 flex flex-col gap-3">
       <div v-if="store.loading.models" class="flex flex-col gap-2">
         <div v-for="i in 3" :key="i" class="h-14 rounded-xl skeleton" />
       </div>
@@ -85,7 +100,7 @@ function pick(m: AIModel) {
               class="ml-auto text-[10px] text-faint shrink-0"
             >免 Key</span>
           </div>
-          <p class="text-[11px] text-faint mt-1 line-clamp-2 leading-relaxed">{{ m.description }}</p>
+          <p class="text-[11px] text-faint mt-1 line-clamp-2 leading-relaxed">{{ visiting?({image:'选图裁切与滤镜预览',video:'3D 粒子轨道 · 逐帧生成',doc:'主题拆分与提纲模板'})[m.task_type]:m.provider==='mock' ? ({image:'生成抽象色彩图，体验图片创作流程',video:'合成测试短片与封面，体验视频流程',doc:'根据主题套用本地文档模板'})[m.task_type]:m.description}}</p>
           <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
             <span class="chip">{{ m.task_type === 'video' ? '视频' : m.task_type === 'doc' ? '文档' : '图像' }}</span>
             <span v-for="mode in m.capabilities.modes.slice(0, 3)" :key="mode" class="chip">{{ mode }}</span>

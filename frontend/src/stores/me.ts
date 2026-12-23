@@ -1,3 +1,4 @@
+import {visiting} from '@/api/experience'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { useAuthStore } from './auth'
@@ -43,7 +44,7 @@ export const useMeStore = defineStore('me', () => {
 
   function favCount(): number {
     try {
-      const arr = JSON.parse(localStorage.getItem('ai-studio-fav-examples') || '[]')
+      const arr = JSON.parse(localStorage.getItem(((visiting.value?'guest-':'')+'ai-studio-fav-examples')) || '[]')
       return Array.isArray(arr) ? arr.length : 0
     } catch {
       return 0

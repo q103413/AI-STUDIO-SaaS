@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { DEMO_SUBTITLES, demoAnalysisFor, type DemoAnalysis, type MediaKind, type SubtitleCue } from '@/data/multimodalDefs'
+import { demoAnalysisFor, type DemoAnalysis, type MediaKind, type SubtitleCue } from '@/data/multimodalDefs'
 
 export interface MediaFile {
   id: string
@@ -9,6 +9,7 @@ export interface MediaFile {
   url: string // object URL 或 dataURL
   size: number
   addedAt: number
+  cues: SubtitleCue[]
 }
 
 function uid(): string {
@@ -18,21 +19,21 @@ function uid(): string {
 export const useMultimodalStore = defineStore('multimodal', () => {
   const files = ref<MediaFile[]>([])
   const activeFileId = ref<string | null>(null)
-  const subtitles = ref<SubtitleCue[]>([...DEMO_SUBTITLES])
+
   const analysis = ref<DemoAnalysis | null>(null)
   // 后端是否已接入多模态分析：本轮固定未接入
   const connected = ref(false)
 
   const activeFile = computed(() => files.value.find((f) => f.id === activeFileId.value) ?? null)
 
+  const subtitles = computed(() => activeFile.value?.cues ?? [])
+
   function addFile(kind: MediaKind, name: string, url: string, size: number): string {
     const id = uid()
-    files.value.unshift({ id, kind, name, url, size, addedAt: Date.now() })
+    files.value.unshift({ cues: [], id, kind, name, url, size, addedAt: Date.now() })
     activeFileId.value = id
     // 未接入态：切换文件时加载对应类型的演示分析（明确标注）
     analysis.value = demoAnalysisFor(kind)
-    if (kind !== 'video') subtitles.value = []
-    else subtitles.value = [...DEMO_SUBTITLES]
     return id
   }
 
@@ -41,7 +42,6 @@ export const useMultimodalStore = defineStore('multimodal', () => {
     const f = activeFile.value
     if (f) {
       analysis.value = demoAnalysisFor(f.kind)
-      subtitles.value = f.kind === 'video' ? [...DEMO_SUBTITLES] : []
     }
   }
 
@@ -54,7 +54,6 @@ export const useMultimodalStore = defineStore('multimodal', () => {
       if (activeFileId.value) selectFile(activeFileId.value)
       else {
         analysis.value = null
-        subtitles.value = []
       }
     }
   }
@@ -70,7 +69,7 @@ export const useMultimodalStore = defineStore('multimodal', () => {
   }
 
   function removeSubtitle(id: string) {
-    subtitles.value = subtitles.value.filter((x) => x.id !== id)
+    if(activeFile.value) activeFile.value.cues = subtitles.value.filter((x) => x.id !== id)
   }
 
   return {

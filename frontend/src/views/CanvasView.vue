@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted, nextTick } from 'vue'
 import {
   Download,
   Expand,
@@ -36,6 +36,24 @@ const textEditOpen = ref(false)
 const textEditValue = ref('')
 const textEditId = ref('')
 
+const starters=[['/heroes/sky.webp','云海来信'],['/thumbs/guochao-1.jpg','节气海报'],['/thumbs/portrait-1.jpg','窗边人像']]
+const welcome=ref(true)
+async function insertImage(src:string,name:string){
+ try{
+  const img=new Image()
+  img.src=src
+  await img.decode()
+  stageRef.value?.addImageToCanvas(src,name,img.naturalWidth,img.naturalHeight)
+ }catch{ui.err('图片加载失败')}
+}
+onMounted(async()=>{
+ await nextTick()
+ if(ui.canvasImport){
+  const src=ui.canvasImport
+  ui.canvasImport=''
+  await insertImage(src,'作品库图片')
+ }
+})
 const refImages = ref<{ id: string; src: string; name: string; w: number; h: number }[]>([])
 
 const toolIcon = (id: CanvasTool) => {
@@ -109,7 +127,7 @@ function addRefToCanvas(r: { src: string; name: string; w: number; h: number }) 
 
 function exportPng() {
   const url = stageRef.value?.exportPNG()
-  if (!url) return
+  if (!url) return ui.info('先添加可见的图层再导出')
   const a = document.createElement('a')
   a.href = url
   a.download = `ai-canvas-${Date.now()}.png`
@@ -124,13 +142,16 @@ function aiEditBlocked() {
 function clearSelection() {
   store.setSelection(null)
 }
+const drawer = ref<'left'|'right'|''>('')
 </script>
 
 <template>
   <div class="h-screen w-full flex flex-col overflow-hidden bg-ink-950">
     <TopBar />
 
-    <div class="flex-1 flex min-h-0">
+    <div class="dock-tools"><button type="button" :aria-expanded="drawer==='right'" @click="drawer=drawer==='right'?'':'right'">图层与编辑 {{drawer==='right'?'×':'＋'}}</button></div>
+    <div class="panel-dock flex-1 flex min-h-0 keep-left" :data-drawer="drawer" @keydown.esc="drawer=''">
+    <button v-if="drawer" aria-label="关闭面板" class="dock-cover" @click="drawer=''" />
       <!-- 左侧工具栏 -->
       <aside class="w-[52px] shrink-0 border-r border-line/70 bg-ink-900 flex flex-col items-center py-3 gap-1.5">
         <button
@@ -149,7 +170,7 @@ function clearSelection() {
       <!-- 中间画布 -->
       <main class="flex-1 flex flex-col min-w-0 relative">
         <!-- 顶部工具条 -->
-        <div class="h-11 px-3 flex items-center gap-1.5 border-b border-line/70 bg-ink-900/70 shrink-0">
+        <div class="h-11 px-3 flex items-center overflow-x-auto whitespace-nowrap gap-1.5 border-b border-line/70 bg-ink-900/70 shrink-0">
           <button class="btn-ghost h-8 px-2.5" title="撤销 (Ctrl+Z)" :disabled="!canUndo" :class="{ 'opacity-40 pointer-events-none': !canUndo }" @click="store.undo()">
             <Undo2 class="w-4 h-4" />
           </button>
@@ -176,7 +197,7 @@ function clearSelection() {
             <Trash2 class="w-4 h-4" />清空
           </button>
           <div class="ml-auto" />
-          <button class="btn-primary h-8 px-3 text-[12px] gap-1.5" title="导出 PNG" @click="exportPng">
+          <button class="btn-primary h-8 px-3 text-[12px] gap-1.5 sticky right-0 shrink-0" title="导出 PNG" @click="exportPng">
             <Download class="w-4 h-4" />导出 PNG
           </button>
         </div>
@@ -189,8 +210,16 @@ function clearSelection() {
           @image-dropped="onImageDropped"
         />
 
+        <section v-if="!store.items.length&&welcome&&store.tool==='select'" class="canvas-starters">
+          <button class="dismiss" @click="welcome=false" aria-label="关闭示例"><X :size="17"/></button>
+          <h2>从一张图开始</h2>
+          <p>拖入图片，或从示例开始叠加文字与图形</p>
+          <div><button v-for="[src,label] in starters" :key="src" @click="insertImage(src,label)"><img :src="src" alt="">{{label}}</button></div>
+          <button class="btn-primary" @click="fileInput?.click()"><Upload :size="16"/>导入本机图片</button>
+          <button class="btn-ghost ml-2" @click="welcome=false">空白画布</button>
+        </section>
         <!-- 底部提示 -->
-        <div class="h-8 px-3 flex items-center gap-3 text-[11px] text-faint border-t border-line/70 bg-ink-900/70 shrink-0">
+        <div class="h-8 px-3 flex items-center overflow-x-auto whitespace-nowrap gap-3 text-[11px] text-faint border-t border-line/70 bg-ink-900/70 shrink-0">
           <span>滚轮缩放</span>
           <span>·</span>
           <span>空格 + 拖拽平移</span>
@@ -314,3 +343,15 @@ function clearSelection() {
     </Teleport>
   </div>
 </template>
+
+<style scoped>
+.canvas-starters{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:35px 26px;width:min(95%,640px);max-height:75%;overflow:auto;background:#13131e;border:1px solid #ffffff15;border-radius:24px;box-shadow:0 20px 72px #0005;text-align:center}
+.canvas-starters h2{font-size:24px;font-weight:650}
+.canvas-starters p{font-size:13px;color:#acadc0;margin-top:8px}
+.canvas-starters div{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0;font-size:13px}
+.canvas-starters img{width:100%;aspect-ratio:1.28;object-fit:cover;border-radius:12px;margin-bottom:9px}
+.canvas-starters div button:hover{color:#cbbaff;transform:translateY(-2px)}
+.dismiss{position:absolute;right:18px;top:18px}
+main>div:first-child button{flex:none}
+@media(max-width:600px){.canvas-starters{padding:32px 12px}.canvas-starters h2{font-size:20px}.canvas-starters button{font-size:12px}}
+</style>

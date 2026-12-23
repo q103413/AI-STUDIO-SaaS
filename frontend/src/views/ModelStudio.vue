@@ -38,6 +38,7 @@ const lightId = ref('studio')
 const envId = ref('dark')
 const wireframe = ref(false)
 const grid = ref(true)
+const rotating=ref(false)
 const leftOpen = ref(true)
 const rightOpen = ref(true)
 const fullscreen = ref(false)
@@ -155,13 +156,18 @@ function onModelLoaded(info: BuiltModel['info'], name: string) {
   // 上传模型回传真实文件名；内置模板回传空串，保持模板名
   if (name) modelName.value = name
 }
+function openSidebar(left:boolean){
+ if(window.innerWidth < 960) {leftOpen.value = left; rightOpen.value = !left}
+ else if(left) leftOpen.value = true
+ else rightOpen.value = true
+}
 </script>
 
 <template>
   <div class="h-screen w-full flex flex-col overflow-hidden bg-ink-950">
     <TopBar />
 
-    <div class="flex-1 flex min-h-0 relative">
+    <div class="scene-dock flex-1 flex min-h-0 relative">
       <!-- 左侧：产品模板 -->
       <aside
         class="absolute lg:static z-30 flex flex-col shrink-0 bg-ink-900/95 lg:bg-ink-900 border-r border-line/70 transition-all duration-200"
@@ -198,7 +204,7 @@ function onModelLoaded(info: BuiltModel['info'], name: string) {
         v-if="!leftOpen"
         class="absolute left-3 top-3 z-30 btn-ghost h-9 px-2.5 gap-1.5"
         title="展开模板"
-        @click="leftOpen = true"
+        @click="openSidebar(true)"
       >
         <PanelLeftOpen class="w-4 h-4" />模板
       </button>
@@ -225,7 +231,9 @@ function onModelLoaded(info: BuiltModel['info'], name: string) {
             <button class="btn-primary h-9 px-3 text-[12px] gap-1.5" @click="onUploadClick">
               <Upload class="w-3.5 h-3.5" />上传模型
             </button>
-            <input ref="fileInput" type="file" accept=".glb,.gltf,.obj" class="hidden" @change="onFileChange" />
+            <button class="btn-ghost h-9 px-3 text-xs" :aria-pressed="rotating" @click="rotating=!rotating; viewerRef?.turntable(rotating)">{{rotating?'停止旋转':'自动旋转'}}</button>
+<button class="btn-ghost h-9 px-3 text-xs" @click="viewerRef?.capture()">导出 PNG</button>
+<input ref="fileInput" type="file" accept=".glb,.gltf,.obj" class="hidden" @change="onFileChange" />
           </div>
           <div class="ml-auto pointer-events-auto flex items-center gap-2">
             <button class="btn-ghost h-9 px-2.5 text-[12px] gap-1.5" title="重置视角" @click="resetView">
@@ -374,7 +382,7 @@ function onModelLoaded(info: BuiltModel['info'], name: string) {
         v-if="!rightOpen"
         class="absolute right-3 top-3 z-30 btn-ghost h-9 px-2.5 gap-1.5"
         title="展开面板"
-        @click="rightOpen = true"
+        @click="openSidebar(false)"
       >
         <PanelRightOpen class="w-4 h-4" />面板
       </button>

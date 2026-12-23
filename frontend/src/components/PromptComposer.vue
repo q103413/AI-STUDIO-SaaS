@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PromptStudio from './PromptStudio.vue'
+import { useAuthStore } from '@/stores/auth'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   ChevronDown,
@@ -32,6 +34,7 @@ const emit = defineEmits<{
 }>()
 
 const ui = useUiStore()
+const auth = useAuthStore()
 const me = useMeStore()
 
 const prompt = ref('')
@@ -46,10 +49,11 @@ const dragging = ref(false)
 const focused = ref(false)
 const historyOpen = ref(false)
 const exampleOpen = ref(false)
+const HIST_KEY='ai-studio-prompt-history-'+useAuthStore().user?.id
 const history = ref<string[]>(loadHistory())
 
 const MAX_LEN = 1000
-const HIST_KEY = 'ai-studio-prompt-history'
+
 
 const STYLES = ['电影级光影', '赛博朋克', '国潮插画', '极简产品图', '日系胶片', '3D 渲染', '二次元']
 
@@ -84,7 +88,7 @@ const ratioParam = computed(() =>
 const ratios = computed(() => ratioParam.value?.options ?? [])
 const currentRatio = computed(() => String(props.params.ratio ?? ratioParam.value?.default ?? ''))
 const placeholder = computed(() =>
-  isDoc.value
+  auth.visiting && props.model?.task_type==='video' ? '输入一句话，试试不同配色的粒子动效…' : auth.visiting && props.model?.task_type==='image' ? '试试云海、竹林、肖像、宠物或电商，也可以上传自己的图片…' : isDoc.value
     ? '写清楚主题、目标读者与结构要求：例如「为云感护颈枕写详情页文案，面向 25-40 岁伏案上班族，先痛点再卖点，含 5 条卖点短句和一张参数表」'
     : '描述画面：一只在星空中漫步的机械狐狸，赛博朋克霓虹与体积光，电影级构图…（点击上方「灵感」可随机填入）',
 )
@@ -258,7 +262,7 @@ function onDragLeave(e: DragEvent) {
 function onDrop(e: DragEvent) {
   dragging.value = false
   const url = e.dataTransfer?.getData('text/plain') ?? ''
-  if (/^(\/media\/|https?:)/.test(url) && !props.refImages.includes(url)) {
+  if ((/^(\/media\/|https?:)/.test(url) || (auth.visiting && /^(blob:|\/thumbs\/|\/heroes\/)/.test(url))) && !props.refImages.includes(url)) {
     emit('update:refImages', [...props.refImages, url])
     return
   }
@@ -299,7 +303,7 @@ defineExpose({
 
 <template>
   <div
-    class="px-5 pt-4 pb-3 border-b border-line/70 bg-ink-900/40 transition-all duration-300"
+    class="composer-box shrink-0 px-3 sm:px-5 pt-4 pb-3 border-b border-line/70 bg-ink-900/40 transition-all duration-300"
     :class="dragging ? 'composer-drop' : focused ? 'composer-glow' : ''"
     @dragover.prevent="dragging = true"
     @dragleave="onDragLeave"
@@ -324,6 +328,7 @@ defineExpose({
         </button>
       </div>
 
+      <PromptStudio :text="prompt" :kind="model?.task_type??'image'" @apply="prompt=$event"/>
       <!-- 示例 / 灵感 / 润色 / 历史 / 清空 -->
       <div class="flex items-center gap-1.5">
         <div ref="exampleWrap" class="relative">
@@ -426,7 +431,7 @@ defineExpose({
         </button>
       </div>
 
-      <div class="ml-auto flex items-center gap-3 text-[11px] text-faint">
+      <div v-if="!auth.visiting" class="ml-auto flex items-center gap-3 text-[11px] text-faint">
         <span class="flex items-center gap-1">
           本次扣除
           <b class="text-brand-soft font-medium tabular-nums">{{ pointsEstimate }}</b>
@@ -438,9 +443,9 @@ defineExpose({
       </div>
     </div>
 
-    <div class="flex gap-3 items-stretch">
+    <div class="prompt-row flex gap-3 items-stretch">
       <!-- 参考图 -->
-      <div v-if="!isDoc" class="flex gap-2 items-center shrink-0">
+      <div v-if="!isDoc && maxRefs" class="flex gap-2 items-center shrink-0">
         <div
           v-for="(img, i) in refImages"
           :key="img + i"
@@ -478,7 +483,7 @@ defineExpose({
           rows="3"
           :maxlength="MAX_LEN"
           :placeholder="placeholder"
-          class="w-full h-full min-h-[76px] px-3.5 pt-2.5 pb-7 pr-24 bg-ink-850/90 border border-line rounded-xl text-[13px] leading-relaxed text-txt placeholder:text-faint/80 resize-none focus:outline-none focus:border-brand/60 focus:ring-2 focus:ring-brand/15 transition-all duration-200"
+          class="w-full h-full min-h-[76px] px-3.5 pt-2.5 pb-9 pr-5 bg-ink-850/90 border border-line rounded-xl text-[13px] leading-relaxed text-txt placeholder:text-faint/80 resize-none focus:outline-none focus:border-brand/60 focus:ring-2 focus:ring-brand/15 transition-all duration-200"
           @focus="focused = true"
           @blur="focused = false"
           @keydown.ctrl.enter="submit"
@@ -490,15 +495,15 @@ defineExpose({
         >
           {{ prompt.length }}/{{ MAX_LEN }}
         </span>
-        <div class="absolute right-2.5 bottom-2.5 flex items-center gap-1.5">
+        <div class="absolute right-2 bottom-1.5 flex items-center gap-1.5">
           <button
-            v-if="!isDoc"
-            class="btn-ghost h-8 px-2"
+            v-if="!isDoc && !auth.visiting"
+            class="btn-ghost h-6 px-2 text-xs"
             :class="showNegative ? 'text-brand-soft border-brand/40' : ''"
             title="负向提示词"
             @click="showNegative = !showNegative"
           >
-            <ChevronDown class="w-3.5 h-3.5 transition-transform" :class="showNegative ? 'rotate-180' : ''" />
+            负向词 <ChevronDown class="w-3.5 h-3.5 transition-transform" :class="showNegative ? 'rotate-180' : ''" />
           </button>
         </div>
       </div>
@@ -506,7 +511,7 @@ defineExpose({
       <button class="btn-primary px-5 min-w-[104px]" :disabled="!canSubmit" @click="submit">
         <Loader2 v-if="submitting" class="w-4 h-4 animate-spin" />
         <Wand2 v-else class="w-4 h-4" />
-        {{ submitting ? '提交中' : isDoc ? '生成文档' : '生成' }}
+        {{ submitting ? '处理中' : auth.visiting ? '开始体验' : isDoc ? '生成文档' : '生成' }}
       </button>
     </div>
 
@@ -520,11 +525,11 @@ defineExpose({
     </div>
 
     <!-- 风格（文档任务隐藏） -->
-    <div v-if="!isDoc" class="flex items-center gap-1.5 mt-2.5 flex-wrap">
+    <div v-if="!isDoc && (!auth.visiting || model?.task_type==='image')" class="flex items-center gap-1.5 mt-2.5 flex-wrap">
       <Sparkles class="w-3 h-3 text-faint" />
       <span class="text-[11px] text-faint mr-0.5">风格</span>
       <button
-        v-for="s in STYLES"
+        v-for="s in auth.visiting ? STYLES.filter(t=>/电影|胶片|朋克/.test(t)) : STYLES"
         :key="s"
         class="px-2 h-6 rounded-md text-[11px] border transition-colors"
         :class="
@@ -548,7 +553,7 @@ defineExpose({
     </div>
 
     <!-- 文档任务提示 -->
-    <div v-if="isDoc" class="flex items-center gap-2 mt-2.5 text-[11px] text-faint">
+    <div v-if="isDoc && !auth.visiting" class="flex items-center gap-2 mt-2.5 text-[11px] text-faint">
       <FileText class="w-3 h-3 text-ok" />
       输出 Markdown 文档，含标题、分节、表格与可执行建议；生成后可在卡片里直接打开或下载。
     </div>
@@ -559,3 +564,15 @@ defineExpose({
     </p>
   </div>
 </template>
+<style scoped>
+.composer-box{container-type:inline-size;background:#101019}
+.prompt-row>.btn-primary{background:linear-gradient(135deg,#7455ef,#9875ff);box-shadow:none}
+@container(max-width:580px){
+  .prompt-row{flex-wrap:wrap;gap:8px}
+  .prompt-row>div:first-child:not(.relative){max-width:100%}
+  .prompt-row>div:first-child:not(.relative){order:2;flex-wrap:wrap}
+  .prompt-row>div.relative{flex:1 0 100%}
+  .prompt-row>.btn-primary{order:3;flex:1;height:48px;align-self:center}
+  .prompt-row textarea{min-height:118px}
+}
+</style>

@@ -1,3 +1,4 @@
+import {visiting} from '@/api/experience'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { buildDemoResponse } from '@/data/astraDefs'
@@ -25,7 +26,7 @@ export interface AstraChat {
   updatedAt: number
 }
 
-const STORAGE_KEY = 'ai-studio-astra-chats'
+const storageKey = () => (visiting.value ? "guest-" : "") + 'ai-studio-astra-chats'
 
 function uid(): string {
   return `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
@@ -33,7 +34,7 @@ function uid(): string {
 
 function load(): AstraChat[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(storageKey())
     if (!raw) return []
     const arr = JSON.parse(raw)
     return Array.isArray(arr) ? arr : []
@@ -54,7 +55,7 @@ export const useAstraStore = defineStore('astra', () => {
 
   function persist() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(chats.value))
+      localStorage.setItem(storageKey(), JSON.stringify(chats.value))
     } catch {
       /* localStorage 满时静默 */
     }

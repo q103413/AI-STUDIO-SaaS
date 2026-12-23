@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useUiStore} from '@/stores/ui'
 import { computed } from 'vue'
 import {
   CalendarClock,
@@ -17,6 +18,7 @@ import {
 import type { Asset, Job } from '@/types'
 import { STATUS_META, PROVIDER_LABEL } from '@/stores/workbench'
 
+const ui=useUiStore()
 const props = defineProps<{ job: Job | null; assets: Asset[] }>()
 const emit = defineEmits<{
   (e: 'close'): void
@@ -165,6 +167,7 @@ function onDeleteRelated() {
 
         <!-- 底部操作 -->
         <div class="flex items-center gap-2 px-4 py-3 border-t border-line/70 shrink-0 flex-wrap">
+          <button v-if="isImage && previewUrl && job.status==='succeeded'" class="btn-ghost h-9 px-3 text-[12px] gap-1.5" @click="ui.openBoard(previewUrl)">制作拼贴 ↗</button>
           <button v-if="previewUrl" class="btn-ghost h-9 px-3 text-[12px] gap-1.5" @click="emit('download', previewUrl)">
             <Download class="w-3.5 h-3.5" />下载
           </button>

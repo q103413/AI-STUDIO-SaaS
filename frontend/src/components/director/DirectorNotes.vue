@@ -16,7 +16,7 @@ function setText(key: 'analysis' | 'outline' | 'music', val: string) {
 </script>
 
 <template>
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+  <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 p-3">
     <div
       v-for="c in CARDS"
       :key="c.key"
@@ -46,8 +46,8 @@ function setText(key: 'analysis' | 'outline' | 'music', val: string) {
         <li v-for="(line, i) in d.meta.productionPlan" :key="i" class="flex items-start gap-1.5">
           <span class="w-4 h-4 mt-0.5 rounded bg-ok/15 text-ok text-[10px] grid place-items-center shrink-0 tabular-nums">{{ i + 1 }}</span>
           <input
-            :value="line"
-            class="flex-1 bg-transparent text-[12px] text-txt focus:outline-none placeholder:text-faint/70"
+            :value="line.replace(/^\d+\.\s*/, '')"
+            class="flex-1 min-w-0 bg-transparent text-[12px] text-txt focus:outline-none placeholder:text-faint/70"
             @input="d.updateProductionPlan(i, ($event.target as HTMLInputElement).value)"
           />
         </li>

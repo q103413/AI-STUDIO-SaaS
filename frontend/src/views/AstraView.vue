@@ -17,7 +17,8 @@ import {
 import TopBar from '@/components/TopBar.vue'
 import MarkdownView from '@/components/astra/MarkdownView.vue'
 import { useAstraStore, type AstraAttachment } from '@/stores/astra'
-import { ASTRA_CAPABILITIES, ASTRA_MODEL_PARAMS } from '@/data/astraDefs'
+import StartCards from '@/components/StartCards.vue'
+import { questions, ASTRA_CAPABILITIES, ASTRA_MODEL_PARAMS } from '@/data/astraDefs'
 import { useUiStore } from '@/stores/ui'
 
 const store = useAstraStore()
@@ -87,15 +88,18 @@ function newChat() {
 }
 
 function onSendBlocked() {
-  ui.info('未接入', '后端尚未配置 gpt-6.3-astra，发送将返回静态演示（非真实响应）')
+  ui.info('未接入', '发送后展示预设回复，附件不会提交给模型。')
 }
+const drawer = ref<'left'|'right'|''>('')
 </script>
 
 <template>
   <div class="h-screen w-full flex flex-col overflow-hidden bg-ink-950">
     <TopBar />
 
-    <div class="flex-1 flex min-h-0">
+    <div class="dock-tools"><button type="button" :aria-expanded="drawer==='left'" @click="drawer=drawer==='left'?'':'left'">对话记录 {{drawer==='left'?'×':'＋'}}</button><button type="button" :aria-expanded="drawer==='right'" @click="drawer=drawer==='right'?'':'right'">对话设置 {{drawer==='right'?'×':'＋'}}</button></div>
+    <div class="panel-dock flex-1 flex min-h-0 " :data-drawer="drawer" @keydown.esc="drawer=''">
+    <button v-if="drawer" aria-label="关闭面板" class="dock-cover" @click="drawer=''" />
       <!-- 左栏：会话历史 + 使用情况 -->
       <aside class="w-[240px] shrink-0 border-r border-line/70 bg-ink-900 flex flex-col">
         <div class="p-2.5">
@@ -146,13 +150,13 @@ function onSendBlocked() {
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-2">
-                <h1 class="text-[15px] font-bold text-txt">Astra Intelligence Studio</h1>
+                <h1 class="text-[15px] font-bold text-txt">Astra 创意助手</h1>
                 <span class="chip text-[10px] bg-warn/15 text-warn border border-warn/30 gap-1">
                   <WifiOff class="w-3 h-3" />未接入
                 </span>
               </div>
               <p class="text-[11px] text-faint truncate">
-                GPT-6.3 Astra · 推理与多模态理解模型 · 模型 ID <code class="text-brand-soft">gpt-6.3-astra</code>
+                创意问答 · 本地示例
               </p>
             </div>
             <div class="ml-auto hidden md:flex items-center gap-3 text-[10.5px] text-faint">
@@ -164,21 +168,10 @@ function onSendBlocked() {
         <!-- 消息区 -->
         <div ref="scrollRef" class="flex-1 min-h-0 overflow-y-auto px-4 py-4">
           <!-- 空态 -->
-          <div v-if="!store.messages.length" class="max-w-2xl mx-auto pt-6 space-y-4">
-            <div class="text-center">
-              <p class="text-[14px] font-semibold text-txt">向 GPT-6.3 Astra 提问或上传多模态内容</p>
-              <p class="text-[12px] text-faint mt-1">当前为未接入演示态：发送会返回静态示例，展示 Markdown 与代码高亮，不会伪装真实响应。</p>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div v-for="cap in ASTRA_CAPABILITIES" :key="cap.id" class="rounded-xl border border-line/70 bg-ink-900 p-2.5">
-                <p class="text-[16px]">{{ cap.icon }}</p>
-                <p class="text-[11px] font-medium text-txt mt-1">{{ cap.zh }}</p>
-                <p class="text-[10px] text-faint mt-0.5 leading-snug">{{ cap.desc }}</p>
-              </div>
-            </div>
-          </div>
-
-          <!-- 消息列表 -->
+          <div v-if="!store.messages.length" class="min-h-full flex py-5 md:px-4">
+<StartCards title="今天想创作什么？" note="选择一个题材，让示例问题填入对话框。发送后查看预设的创作方案。" :entries="questions" @select="i=>input=questions[i].prompt" />
+</div>
+<!-- 消息列表 -->
           <div v-else class="max-w-3xl mx-auto space-y-4">
             <div v-for="m in store.messages" :key="m.id" class="flex gap-2.5">
               <!-- 用户 -->
@@ -304,7 +297,7 @@ function onSendBlocked() {
               <WifiOff class="w-3.5 h-3.5" />API 接入状态
             </p>
             <p class="text-[10.5px] text-faint leading-relaxed">
-              后端尚未配置 <code class="text-warn">gpt-6.3-astra</code> 的 API Key。当前为交互式 UI Demo：可体验文本与多模态上传、Markdown 结果与代码高亮，但不会伪装真实响应。接入后走统一后端 Provider，Key 不在前端暴露。
+              这里可预览预设回答与 Markdown 排版。对话保存在本机浏览器中。
             </p>
           </section>
         </div>

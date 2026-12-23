@@ -1,5 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import {paletteOf} from '@/labs/collage'
+import StartCards from '@/components/StartCards.vue'
+import {copyText} from '@/copyText'
+import {useUiStore} from '@/stores/ui'
+import { computed, ref, watch } from 'vue'
 import {
   FileAudio,
   FileVideo,
@@ -59,8 +63,8 @@ function onTimeUpdate() {
 }
 
 function onLoadedMeta() {
-  if (isVideo.value && videoRef.value) duration.value = videoRef.value.duration || 0
-  else if (isAudio.value && audioRef.value) duration.value = audioRef.value.duration || 0
+  if (isVideo.value && videoRef.value) duration.value = Number.isFinite(videoRef.value.duration) ? videoRef.value.duration : 0
+  else if (isAudio.value && audioRef.value) duration.value = Number.isFinite(audioRef.value.duration) ? audioRef.value.duration : 0
 }
 
 function seek(t: number) {
@@ -85,13 +89,49 @@ function kindIcon(k: MediaKind) {
   if (k === 'audio') return FileAudio
   return FileVideo
 }
+const drawer = ref<'left'|'right'|''>('')
+const samples=[
+ {name:'云海来信',caption:'琥珀与深蓝',src:'/heroes/sky.webp'},
+ {name:'国风绘卷',caption:'东方色彩',src:'/heroes/guochao.jpg'},
+ {name:'雨夜街头',caption:'霓虹光影',src:'/thumbs/music-2.jpg'}
+]
+const ui=useUiStore()
+const colors=ref<string[]>([])
+const dimensions=ref('')
+watch(()=>store.activeFileId,()=>{
+ colors.value=[]
+ dimensions.value=''
+ drawer.value=''
+ currentTime.value=duration.value=0
+ playing.value=false
+})
+async function useSample(i:number){
+ const {name,src}=samples[i]
+ const found=store.files.find(f=>f.url===src)
+ if(found){store.selectFile(found.id);return}
+ try{
+  const res=await fetch(src)
+  if(!res.ok)throw Error()
+  store.addFile('image',name,src,(await res.blob()).size)
+ }catch{ui.err('示例加载失败')}
+}
+function extract(event:Event){
+ const img=event.target as HTMLImageElement
+ dimensions.value=img.naturalWidth+' × '+img.naturalHeight
+ colors.value=paletteOf(img)
+}
+async function copyColor(color:string){
+ try{await copyText(color);ui.ok('已复制 '+color)}catch{ui.info(color)}
+}
 </script>
 
 <template>
   <div class="h-screen w-full flex flex-col overflow-hidden bg-ink-950">
     <TopBar />
 
-    <div class="flex-1 flex min-h-0">
+    <div class="dock-tools"><button type="button" :aria-expanded="drawer==='left'" @click="drawer=drawer==='left'?'':'left'">媒体库 {{drawer==='left'?'×':'＋'}}</button><button type="button" :aria-expanded="drawer==='right'" @click="drawer=drawer==='right'?'':'right'">分析示例 {{drawer==='right'?'×':'＋'}}</button></div>
+    <div class="panel-dock flex-1 flex min-h-0 " :data-drawer="drawer" @keydown.esc="drawer=''">
+    <button v-if="drawer" aria-label="关闭面板" class="dock-cover" @click="drawer=''" />
       <!-- 左栏：上传 + 文件列表 -->
       <aside class="w-[220px] shrink-0 border-r border-line/70 bg-ink-900 flex flex-col">
         <div class="p-2.5 space-y-1.5 border-b border-line/70">
@@ -137,31 +177,27 @@ function kindIcon(k: MediaKind) {
       <!-- 中央：媒体播放器 + 时间轴 -->
       <main class="flex-1 flex flex-col min-w-0">
         <!-- 媒体区 -->
-        <div class="flex-1 min-h-0 grid place-items-center p-4 relative">
+        <div class="flex-1 min-h-0 flex items-center justify-center p-4 relative">
           <!-- 空态 -->
-          <div v-if="!store.activeFile" class="text-center">
-            <div class="w-14 h-14 mx-auto rounded-2xl bg-ink-900 border border-line/70 grid place-items-center mb-3">
-              <Upload class="w-6 h-6 text-faint" />
-            </div>
-            <p class="text-[13px] font-medium text-txt">多模态体验中心</p>
-            <p class="text-[11px] text-faint mt-1">左侧上传图片 / 视频 / 音频，中央预览，右侧查看 AI 分析结果</p>
-            <div class="mt-3 flex items-center justify-center gap-1.5 text-[10px] text-warn">
-              <WifiOff class="w-3 h-3" />AI 分析未接入 · 演示态
-            </div>
-          </div>
-
-          <!-- 图片 -->
-          <img v-else-if="isImage" :src="store.activeFile.url" class="max-w-full max-h-full object-contain rounded-xl border border-line/70" alt="" />
-
-          <!-- 视频 -->
-          <div v-else-if="isVideo" class="relative max-w-full max-h-full w-full h-full flex flex-col items-center justify-center">
+          <div v-if="!store.activeFile" class="w-full h-full overflow-y-auto flex md:p-6">
+<StartCards title="从画面中提取灵感" note="打开图片提取主色，点击色卡复制色值。也可以导入视频或音频，编辑时间轴并导出字幕。" :entries="samples" @select="useSample">
+<div class="flex gap-2 flex-wrap"><button class="btn-primary" @click="imgInput?.click()">导入图片</button>
+<button class="btn-ghost" @click="videoInput?.click()">导入视频</button><button class="btn-ghost" @click="audioInput?.click()">导入音频</button></div>
+</StartCards>
+</div>
+<div v-else-if="isImage" class="w-full h-full min-h-0 flex flex-col gap-4 items-center justify-center">
+<img :key="store.activeFile.id" :src="store.activeFile.url" @load="extract" class="min-h-0 object-contain max-w-full rounded-xl" :alt="store.activeFile.name"/>
+<div class="max-w-full"><div class="text-xs text-muted mb-3">{{dimensions}}　{{fmtSize(store.activeFile.size)}}　·　点击复制主色</div>
+<div class="flex gap-1.5"><button v-for="color in colors" :key="color" class="flex-1 min-w-0 text-[10px] sm:text-xs text-muted hover:text-white font-mono" @click="copyColor(color)"><span class="block h-10 w-full sm:w-24 rounded-lg mb-1 border border-white/10" :style="{background:color}"/>{{ color }}</button></div>
+</div></div>
+<div v-else-if="isVideo" class="relative max-w-full max-h-full w-full h-full flex flex-col items-center justify-center">
             <video
               ref="videoRef"
               :src="store.activeFile.url"
               class="max-w-full max-h-[calc(100%-40px)] rounded-xl border border-line/70 bg-black"
               controls
               @timeupdate="onTimeUpdate"
-              @loadedmetadata="onLoadedMeta"
+              @loadedmetadata="onLoadedMeta" @durationchange="onLoadedMeta"
               @play="playing = true"
               @pause="playing = false"
             ></video>
@@ -183,16 +219,16 @@ function kindIcon(k: MediaKind) {
               <div class="h-16 rounded-lg overflow-hidden border border-line/70 bg-ink-950">
                 <AudioWaveform :src="store.activeFile.url" />
               </div>
-              <audio ref="audioRef" :src="store.activeFile.url" class="hidden" @timeupdate="onTimeUpdate" @loadedmetadata="onLoadedMeta" @play="playing = true" @pause="playing = false"></audio>
+              <audio ref="audioRef" :src="store.activeFile.url" class="hidden" @timeupdate="onTimeUpdate" @loadedmetadata="onLoadedMeta" @durationchange="onLoadedMeta" @play="playing = true" @pause="playing = false"></audio>
             </div>
           </div>
         </div>
 
         <!-- 底部时间轴 -->
-        <div v-if="store.activeFile" class="h-[190px] shrink-0 border-t border-line/70 bg-ink-900/60">
+        <div v-if="store.activeFile && !isImage" class="h-[190px] shrink-0 border-t border-line/70 bg-ink-900/60">
           <MediaTimeline
             :subtitles="store.subtitles"
-            :duration="duration || (isAudio ? duration : 30)"
+            :duration="duration"
             :current-time="currentTime"
             @seek="seek"
             @update="store.updateSubtitle"
@@ -202,11 +238,11 @@ function kindIcon(k: MediaKind) {
         </div>
       </main>
 
-      <!-- 右栏：AI 分析结果 -->
+      <!-- 右栏：AI 分析示例 -->
       <aside class="w-[280px] shrink-0 border-l border-line/70 bg-ink-900 flex flex-col">
         <div class="h-10 px-3 flex items-center gap-1.5 border-b border-line/70 shrink-0">
           <Sparkles class="w-3.5 h-3.5 text-brand-soft" />
-          <span class="text-[12px] font-medium text-txt">AI 分析结果</span>
+          <span class="text-[12px] font-medium text-txt">AI 分析示例</span>
           <span class="ml-auto chip text-[10px] bg-warn/15 text-warn border border-warn/30 gap-1">
             <WifiOff class="w-3 h-3" />未接入
           </span>
@@ -215,7 +251,7 @@ function kindIcon(k: MediaKind) {
         <div class="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
           <template v-if="store.analysis">
             <div class="rounded-xl border border-line/70 bg-ink-850/50 p-3">
-              <p class="text-[11px] font-medium text-txt mb-1.5">摘要</p>
+              <p class="text-[11px] font-medium text-txt mb-1.5">示例摘要 · 非当前媒体解析结果</p>
               <p class="text-[11.5px] text-muted leading-relaxed">{{ store.analysis.summary }}</p>
             </div>
             <div class="rounded-xl border border-line/70 overflow-hidden">

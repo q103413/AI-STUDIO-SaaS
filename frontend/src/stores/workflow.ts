@@ -1,3 +1,4 @@
+import {visiting} from '@/api/experience'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { applyNodeChanges, applyEdgeChanges, addEdge } from '@vue-flow/core'
@@ -6,7 +7,7 @@ import type { WFNode, WFEdge, Workflow, WorkflowNodeType, WorkflowNodeData, Node
 import { NODE_CAPABILITIES } from '@/types/workflow'
 import { nodeTheme } from '@/data/workflowDefs'
 
-const STORAGE_KEY = 'ai-studio-workflows'
+const storageKey = () => (visiting.value ? "guest-" : "") + 'ai-studio-workflows'
 const MAX_UNDO = 50
 
 interface Snapshot {
@@ -16,7 +17,7 @@ interface Snapshot {
 
 function loadAll(): Workflow[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(storageKey())
     const arr = raw ? JSON.parse(raw) : []
     return Array.isArray(arr) ? arr : []
   } catch {
@@ -26,7 +27,7 @@ function loadAll(): Workflow[] {
 
 function persist(list: Workflow[]) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
+    localStorage.setItem(storageKey(), JSON.stringify(list))
   } catch {
     /* ignore */
   }

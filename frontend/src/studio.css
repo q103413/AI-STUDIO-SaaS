@@ -1,0 +1,181 @@
+.dock-tools,
+.dock-cover {
+  display: none;
+}
+#app .h-screen {
+  height: 100dvh;
+}
+#app :is(button, a):focus-visible {
+  outline: 2px solid #beb5ff;
+  outline-offset: 2px;
+}
+#app .btn-primary {
+  background: linear-gradient(115deg, #7760e8, #6455d9);
+  box-shadow:
+    inset 0 1px 0 #ffffff24,
+    0 4px 18px -10px #9983ff;
+}
+#app .btn-primary:not(:disabled):hover {
+  filter: brightness(1.15);
+}
+#app button:disabled {
+  cursor: not-allowed;
+}
+.panel-dock main,
+.scene-dock main,
+.agent-wrap {
+  background: radial-gradient(ellipse at 60% 25%, #26214140, transparent 68%), #08090f;
+}
+.panel-dock aside .text-\[10px\],
+.scene-dock aside .text-\[10px\] {
+  font-size: 11px;
+}
+@media (max-width: 960px) {
+  .panel-dock {
+    position: relative;
+  }
+  .dock-tools {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    padding: 6px 12px;
+    border-bottom: 1px solid #ffffff0e;
+    background: #101018;
+    flex-shrink: 0;
+  }
+  .dock-tools button {
+    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #ffffff0d;
+    color: #cacedf;
+  }
+  .dock-tools button[aria-expanded='true'] {
+    background: #9683ff36;
+    color: #e1dcff;
+  }
+  .dock-cover {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 29;
+    background: #0008;
+  }
+  .panel-dock:not(.keep-left) > aside:first-of-type,
+  .panel-dock > aside:last-of-type,
+  .scene-dock > aside:not(.w-0) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 30;
+    max-width: 85vw;
+    overflow: auto;
+    background: #101119;
+    box-shadow: 0 15px 38px #0006;
+  }
+  .panel-dock:not(.keep-left) > aside:first-of-type,
+  .scene-dock > aside:first-of-type {
+    left: 0;
+  }
+  .panel-dock > aside:last-of-type,
+  .scene-dock > aside:last-of-type {
+    right: 0;
+  }
+  .panel-dock:not(.keep-left):not([data-drawer='left']) > aside:first-of-type,
+  .panel-dock:not([data-drawer='right']) > aside:last-of-type {
+    display: none;
+  }
+  .panel-dock.keep-left > aside:first-of-type {
+    overflow-y: auto;
+  }
+  .scene-dock main > .absolute.top-3 {
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+    min-height: 42px;
+  }
+  .scene-dock main > .absolute.bottom-3 {
+    white-space: nowrap;
+  }
+  .agent-wrap > aside {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 12;
+    background: #101119;
+  }
+  .agent-wrap > aside:last-of-type {
+    right: 0;
+  }
+  .agent-wrap .vue-flow__minimap {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app *,
+  #app *:after,
+  #app *:before {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.scene-dock > aside.w-0 {
+  display: none;
+}
+.scene-dock > button.absolute {
+  top: 50%;
+  transform: translateY(-50%);
+  background: #1b1b2de6;
+}
+.scene-dock > main > .absolute.top-3 {
+  pointer-events: auto;
+  overflow: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+.scene-dock > main > .absolute.top-3 > * {
+  flex-shrink: 0;
+}
+.agent-canvas .vue-flow__node-input,
+.agent-canvas .vue-flow__node-output {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  width: auto;
+  border: none;
+  text-align: left;
+}
+.agent-canvas .vue-flow__controls button {
+  background: #1c1b29;
+  fill: #ccc8f0;
+  color: #eee;
+  border-color: #37364f;
+}
+.agent-canvas .vue-flow__minimap-mask {
+  fill: #a2a1bd24;
+}
+.agent-canvas .vue-flow__minimap-node {
+  fill: #a6a1dc;
+}
+@media (max-width: 1023px) {
+  .scene-dock > aside {
+    inset-block: 0;
+    overflow: auto;
+  }
+}
+@media (max-width: 720px) {
+  .agent-wrap .vue-flow__controls {
+    bottom: 0;
+    display: flex;
+  }
+  .scene-dock > button.absolute {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .scene-dock > button.absolute svg {
+    display: none;
+  }
+}

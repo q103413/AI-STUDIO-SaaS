@@ -1,3 +1,4 @@
+import {visiting,enterVisitor,leaveVisitor,guestUser} from '@/api/experience'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, getToken, setToken } from '@/api'
@@ -11,7 +12,7 @@ export const useAuthStore = defineStore('auth', () => {
   const ready = ref(false)
   const loading = ref(false)
 
-  const authed = computed(() => !!token.value && !!user.value)
+  const authed = computed(() => visiting.value || (!!token.value && !!user.value))
   const balance = computed(() => user.value?.points ?? 0)
   const displayName = computed(() => user.value?.nickname || user.value?.username || '未登录')
   const initial = computed(() => (displayName.value || 'U').slice(0, 1).toUpperCase())
@@ -68,7 +69,13 @@ export const useAuthStore = defineStore('auth', () => {
     logs.value = []
   }
 
+  function visit(){
+    if(token.value||user.value||loading.value)return
+    enterVisitor()
+    user.value=guestUser
+  }
   async function logout() {
+    if(visiting.value){leaveVisitor();clearLocal();location.reload();return}
     try {
       if (token.value) await api.logout()
     } catch {
@@ -110,6 +117,6 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     token, user, packages, logs, ready, loading,
     authed, balance, displayName, initial,
-    bootstrap, login, register, logout, refreshUser, setBalance, loadPackages, loadLogs, recharge,
+    bootstrap, login, register, logout, visit, visiting, refreshUser, setBalance, loadPackages, loadLogs, recharge,
   }
 })

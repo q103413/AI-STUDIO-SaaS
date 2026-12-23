@@ -34,11 +34,10 @@ export interface AstraModelParam {
 }
 
 export const ASTRA_MODEL_PARAMS: AstraModelParam[] = [
-  { label: '模型 ID', value: 'gpt-6.3-astra' },
+  { label: '运行模式', value: '本地静态示例' },
   { label: '类型', value: '推理 + 多模态理解' },
   { label: '输入模态', value: '文本 / 图片 / 音频 / 视频' },
   { label: '输出模态', value: '文本（Markdown / 代码）' },
-  { label: '上下文窗口', value: '长上下文（以官方文档为准）' },
   { label: '定位', value: '理解与分析，不生成图片 / 视频' },
 ]
 
@@ -58,50 +57,15 @@ export const ASTRA_UPLOAD_MODES: AstraUploadMode[] = [
 ]
 
 // 未接入状态下的交互式 Demo 响应：明确标注非真实模型输出，仅演示 Markdown 渲染与代码高亮。
-export function buildDemoResponse(question: string): string {
-  const q = question.trim() || '这张图里有什么？'
-  return `> ⚠️ **交互演示**：后端尚未配置 \`gpt-6.3-astra\` API Key，以下内容为静态演示，**不是**真实模型响应。
-
-## 你的输入
-
-${q}
-
-## 演示：能力示意
-
-GPT-6.3 Astra 是一个**推理 + 多模态理解**模型，擅长对文本、图片、音频、视频进行理解与结构化分析。接入真实 Key 后，这里会返回模型的真实流式响应。
-
-### 能力覆盖
-
-| 能力 | 说明 |
-| --- | --- |
-| 🧠 Reasoning | 多步逻辑推演、复杂问题分解 |
-| 👁️ Visual Intelligence | 图像理解、图表解读、视觉问答 |
-| 🎧 Audio Understanding | 语音转录、语义与情绪分析 |
-| 🎬 Video Understanding | 镜头 / 场景识别、视频摘要 |
-| 💻 Coding | 代码生成、审查、调试与重构 |
-| 🔬 Research | 信息检索、综合归纳与引用 |
-| 🤖 Agentic Workflow | 多步工具调用与任务编排 |
-
-### 代码高亮演示
-
-\`\`\`python
-def analyze_image(pixels):
-    """GPT-6.3 Astra 视觉理解示意（非真实响应）"""
-    objects = detect_objects(pixels)
-    return {
-        "summary": summarize(objects),
-        "confidence": 0.98,
-    }
-\`\`\`
-
-\`\`\`typescript
-interface AstraResponse {
-  reasoning: string
-  answer: string
-  citations?: string[]
-}
-\`\`\`
-
-接入 Key 后，本区域将展示真实的 Markdown 结果与代码高亮。
-`
+export const questions=[
+ {name:'广告脚本',caption:'创意策划',src:'/heroes/ecom.jpg',prompt:'为一瓶白茶香水设计一条 15 秒的短片脚本。'},
+ {name:'电影分镜',caption:'镜头设计',src:'/heroes/sky.webp',prompt:'用三个镜头，拍出一个旅人遇见天空巨兽的故事。'},
+ {name:'人像布光',caption:'拍摄指导',src:'/heroes/portrait.jpg',prompt:'如何用窗边自然光拍出柔和的电影感人像？'}
+]
+export function buildDemoResponse(content:string){
+ const note='> 静态示例 · 仅供创作参考，附件未做分析。\\n\\n'
+ if(/白茶|香水|广告/.test(content))return note+'## 白茶的午后 · 15 秒广告脚本\\n\\n|时间|画面|声音设计|\\n|---|---|---|\\n|0–4 秒|逆光下，茶叶在水中舒展|水流渐轻|\\n|4–10 秒|转焦至桌面的玻璃瓶，手指轻按喷头|短促喷雾声|\\n|10–15 秒|雾气散去，一束光扫过瓶身|留白|\\n\\n**片尾文案**　把午后留在衣领上。'
+ if(/巨兽|旅人|天空|分镜/.test(content))return note+'## 云海来信 · 三镜头设计\\n\\n1. **远景 / 5 秒**　固定机位。旅人沿山脊走入画面，在右下角停步。\\n2. **近景 / 3 秒**　一片巨大的阴影掠过面庞，他抬头，披风被气流卷起。\\n3. **主观镜头 / 6 秒**　顺着视线向上摇，白色飞鱼穿出云层，金色晨光透过半透明的鳍。\\n\\n剪辑时让风声先于第二个镜头出现。'
+ if(/人像|窗边|布光/.test(content))return note+'## 一扇窗的柔光人像\\n\\n- **主光**　让人物侧对窗户约 45°，用白纱帘柔化直射光。\\n- **补光**　在暗侧竖一张白卡，靠近面部直到眼窝有细节。\\n- **背景**　人离墙约一米，压低背景亮度，用眼神光引导视线。\\n\\n先锁定脸部曝光，再请人物缓慢转向窗外。'
+ return note+'## 创意提案模板\\n\\n从一句话开始，依次写下 **主角、目标、障碍和转折**。\\n\\n| 镜头 | 要回答的问题 |\\n|---|---|\\n|开场|主角身处什么环境？|\\n|推进|哪个细节会改变观众的判断？|\\n|收束|最后一个画面要留下什么情绪？|\\n\\n可以试试「广告脚本」「电影分镜」或「人像布光」示例。'
 }
