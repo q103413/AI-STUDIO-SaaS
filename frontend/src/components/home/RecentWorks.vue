@@ -5,7 +5,7 @@ import type { Job, LightboxItem } from '@/types'
 import Lightbox from '@/components/Lightbox.vue'
 
 const props = defineProps<{ jobs: Job[]; loading: boolean }>()
-const emit = defineEmits<{ (e: 'continue'): void }>()
+const emit = defineEmits<{ (e: 'continue'): void; (e:'restore', job:Job):void }>()
 
 const succeeded = computed(() =>
   props.jobs
@@ -56,7 +56,7 @@ function onClick(job: Job) {
 </script>
 
 <template>
-  <section class="relative px-4 md:px-8 mt-14">
+  <section class="relative my-8">
     <div class="max-w-[1400px] mx-auto">
       <div class="flex items-end justify-between mb-5">
         <div>
@@ -130,6 +130,7 @@ function onClick(job: Job) {
             <component :is="j.task_type === 'video' ? VideoIcon : j.task_type === 'doc' ? FileText : ImageIcon" class="w-3 h-3" />
           </span>
 
+          <button class="absolute top-2 right-2 text-xs text-white px-3 py-1.5 rounded-full bg-black/65 hover:bg-brand/80" @click.stop="emit('restore',j)">复用提示词</button>
           <div class="absolute left-2.5 bottom-2 right-2.5 min-w-0">
             <p class="text-[11px] text-txt/90 truncate">{{ shortText(j.prompt) }}</p>
             <p class="text-[10px] text-faint mt-0.5">{{ j.model_name ?? j.model_id }}</p>

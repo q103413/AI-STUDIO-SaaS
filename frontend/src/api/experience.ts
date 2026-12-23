@@ -138,18 +138,13 @@ function blobUrl(canvas: HTMLCanvasElement) {
     ),
   );
 }
-async function motion(p: SubmitJobPayload, ratio: string) {
-  const canvas = document.createElement('canvas');
-  const [w, h] = dimensions(ratio, 960);
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true })!;
-  const seconds = Math.min(8, Math.max(2, Number(p.params?.duration) || 4));
-  const hue = Array.from(p.prompt).reduce((s, c) => s + c.charCodeAt(0), 0) % 360;
+export function particleFrames(ctx: CanvasRenderingContext2D, prompt:string){
+  const {width:w,height:h}=ctx.canvas
+  const hue = Array.from(prompt).reduce((s, c) => s + c.charCodeAt(0), 0) % 360;
   const size = Math.min(w, h);
   const tau = Math.PI * 2;
   // 立体扭结轨道，逐帧透视投影到画布。
-  function draw(t: number) {
+  return function draw(t: number) {
     const bg = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, size * 0.78);
     bg.addColorStop(0, 'hsl(' + hue + ' 53% 16%)');
     bg.addColorStop(1, '#04050c');
@@ -174,6 +169,16 @@ async function motion(p: SubmitJobPayload, ratio: string) {
       }
     }
   }
+}
+
+async function motion(p: SubmitJobPayload, ratio: string) {
+  const canvas = document.createElement('canvas');
+  const [w, h] = dimensions(ratio, 960);
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true })!;
+  const seconds = Math.min(8, Math.max(2, Number(p.params?.duration) || 4));
+  const draw = particleFrames(ctx, p.prompt)
   draw(0);
   const thumb = await blobUrl(canvas);
   try {

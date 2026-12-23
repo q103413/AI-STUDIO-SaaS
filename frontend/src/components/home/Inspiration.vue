@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { visiting } from '@/api/experience';
+import { visiting, particleFrames } from '@/api/experience';
 import { copyText } from '@/copyText';
-import { computed, ref, nextTick } from 'vue';
+import { computed, ref, nextTick, onBeforeUnmount } from 'vue';
 import {
   Heart,
+  Link2,
+  Download,
+  Play,
   Search,
   ArrowUpRight,
   X,
@@ -16,7 +19,10 @@ import {
 import { EXAMPLES, KIND_LABEL, type ExampleItem } from '@/data/scenarios';
 import { useAuthStore } from '@/stores/auth';
 import { useUiStore } from '@/stores/ui';
-const emit = defineEmits<{ (e: 'use', item: ExampleItem, prompt: string): void }>();
+const emit = defineEmits<{
+  use: [item: ExampleItem, prompt: string];
+  compose: [item: ExampleItem, prompt: string];
+}>();
 const ui = useUiStore();
 const auth = useAuthStore();
 const query = ref(''),
@@ -56,10 +62,77 @@ const items = [
   ...top.flatMap((id) => EXAMPLES.filter((e) => e.id === id)),
   ...EXAMPLES.filter((e) => !top.includes(e.id)),
 ];
+const topic = ref('所有主题');
+const topics = ['所有主题', ...new Set(items.map((i) => i.scenarioName))];
+const recentKey = 'studio-views-' + (auth.user?.id || 'public');
+const seen = ref<string[]>([]);
+const activePreview = ref('');
+let animation = 0;
+try {
+  const a = JSON.parse(localStorage.getItem(recentKey) || '[]');
+  if (Array.isArray(a)) seen.value = a.filter((x) => items.some((i) => i.id === x)).slice(0, 80);
+} catch {
+  /* Private browsing can disable storage. */
+}
+function record(id: string) {
+  seen.value = [id, ...seen.value].slice(0, 80);
+  try {
+    localStorage.setItem(recentKey, JSON.stringify(seen.value));
+  } catch {
+    /* Keep the current session. */
+  }
+}
+const ranked = computed(() => {
+  const counts = new Map<string, number>();
+  for (const id of seen.value) counts.set(id, 1 + (counts.get(id) || 0));
+  return [...new Set(seen.value)]
+    .sort((a, b) => counts.get(b)! - counts.get(a)!)
+    .map((id) => items.find((i) => i.id === id)!);
+});
+const similar = computed(() =>
+  items
+    .filter(
+      (x) =>
+        x.id !== selected.value?.id &&
+        (x.scenarioId === selected.value?.scenarioId || x.kind === selected.value?.kind),
+    )
+    .sort(
+      (a, b) =>
+        Number(b.scenarioId === selected.value?.scenarioId) -
+        Number(a.scenarioId === selected.value?.scenarioId),
+    )
+    .slice(0, 3),
+);
+function stop() {
+  activePreview.value = '';
+  cancelAnimationFrame(animation);
+}
+onBeforeUnmount(stop);
+function hover(e: ExampleItem, event: MouseEvent) {
+  stop();
+  if (!auth.visiting || e.kind !== 'video' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const canvas = (event.currentTarget as HTMLElement).querySelector('canvas');
+  if (!canvas) return;
+  activePreview.value = e.id;
+  const frame = particleFrames(canvas.getContext('2d')!, e.template.prompt);
+  const start = performance.now();
+  let last = 0;
+  function play(now: number) {
+    if (!canvas?.isConnected || activePreview.value !== e.id) return;
+    if (now - last > 48) {
+      last = now;
+      frame(((now - start) % 4000) / 4000);
+    }
+    animation = requestAnimationFrame(play);
+  }
+  play(start);
+}
 const results = computed(() =>
-  items.filter(
+  (filter.value === '本机热门' ? ranked.value : items).filter(
     (e) =>
-      (filter.value === '全部' ||
+      (topic.value === '所有主题' || topic.value === e.scenarioName) &&
+      (filter.value === '本机热门' ||
+        filter.value === '全部' ||
         filter.value === KIND_LABEL[e.kind] ||
         (filter.value === '已收藏' && saved.value.includes(e.id))) &&
       [...e.tags, e.template.title, e.template.prompt]
@@ -70,7 +143,10 @@ const results = computed(() =>
 );
 const picture = (e: ExampleItem) => e.thumb || '/heroes/' + e.scenarioId + '.jpg';
 async function open(e: ExampleItem) {
+  stop();
+  record(e.id);
   selected.value = e;
+  shareUrl.value = '';
   draft.value = e.template.prompt;
   copied.value = false;
   await nextTick();
@@ -79,6 +155,22 @@ async function open(e: ExampleItem) {
 function move(delta: number) {
   const list = results.value.includes(selected.value!) ? results.value : items;
   open(list[(list.indexOf(selected.value!) + delta + list.length) % list.length]);
+}
+const shareUrl = ref('');
+async function share() {
+  if (!selected.value) return;
+  const url = location.origin + location.pathname + '#idea?' + selected.value.id;
+  try {
+    await copyText(url);
+    ui.ok('已复制原模板链接');
+  } catch {
+    shareUrl.value = url;
+  }
+}
+function fill() {
+  if (!selected.value || !draft.value.trim()) return;
+  dialog.value?.close();
+  emit('compose', selected.value, draft.value.trim());
 }
 async function copy() {
   try {
@@ -105,10 +197,10 @@ defineExpose({
 <template>
   <section id="inspiration" class="ideas">
     <div class="bar">
-      <h2>灵感精选</h2>
+      <h2>灵感发现</h2>
       <div class="filters">
         <button
-          v-for="f in ['全部', ...Object.values(KIND_LABEL), '已收藏']"
+          v-for="f in ['全部', ...Object.values(KIND_LABEL), '已收藏', '本机热门']"
           :key="f"
           :aria-pressed="filter === f"
           @click="filter = f"
@@ -132,11 +224,31 @@ defineExpose({
         <Shuffle :size="17" />
       </button>
     </div>
+    <div class="topics">
+      <button v-for="t in topics" :key="t" :aria-pressed="topic === t" @click="topic = t">{{ t }}</button>
+    </div>
+    <p v-if="filter === '本机热门'" class="rank-note">按当前浏览器最近 80 次模板预览的次数排序。</p>
     <div class="tiles">
-      <article v-for="e in results" :key="e.id">
-        <button class="photo" @click="open(e)">
+      <article
+        v-for="(e, i) in results"
+        :key="e.id"
+        :style="{ '--rows': [24, 19, 22, 25, 20, 21, 24, 20, 23][i % 9] }"
+      >
+        <button class="photo" @mouseenter="hover(e, $event)" @mouseleave="stop" @click="open(e)">
           <img :src="picture(e)" loading="lazy" alt="" />
-          <span>{{ KIND_LABEL[e.kind] }} · {{ e.template.ratio || e.scenarioName }}</span>
+          <canvas
+            v-if="auth.visiting && e.kind === 'video'"
+            width="360"
+            height="360"
+            v-show="activePreview === e.id"
+          />
+          <span
+            ><Play v-if="e.kind === 'video'" :size="11" fill="currentColor" />{{
+              activePreview === e.id
+                ? '粒子动效预览'
+                : KIND_LABEL[e.kind] + ' · ' + (e.template.ratio || e.scenarioName)
+            }}</span
+          >
           <div>
             <strong>{{ e.template.title }}</strong
             ><ArrowUpRight :size="17" />
@@ -154,12 +266,17 @@ defineExpose({
     </div>
     <div v-if="!results.length" class="text-center py-12 text-sm text-muted">
       {{
-        filter === '已收藏' && !saved.length ? '点击作品右上角的爱心，在这里收集灵感' : '没有找到匹配的模板'
+        filter === '本机热门' && !seen.length
+          ? '打开几张模板后，这里会显示你常看的作品'
+          : filter === '已收藏' && !saved.length
+            ? '点击作品右上角的爱心，在这里收集灵感'
+            : '没有找到匹配的模板'
       }}
       <button
         class="text-brand-soft ml-3"
         @click="
           filter = '全部';
+          topic = '所有主题';
           query = '';
         "
       >
@@ -195,13 +312,39 @@ defineExpose({
             </button>
           </div>
           <textarea v-model="draft" maxlength="1000" @input="copied = false" aria-label="创作提示词" />
-          <button v-if="auth.authed && selected.kind==='image' && selected.thumb" class="btn-ghost text-xs mt-3" @click="dialog?.close();ui.openBoard(selected.thumb)">用这张图制作拼贴 ↗</button>
+          <button
+            v-if="auth.authed && selected.kind === 'image' && selected.thumb"
+            class="btn-ghost text-xs mt-3"
+            @click="
+              dialog?.close();
+              ui.openBoard(selected.thumb);
+            "
+          >
+            用这张图制作拼贴 ↗
+          </button>
+          <div class="links">
+            <button @click="share"><Link2 />分享模板</button>
+            <a :href="picture(selected)" download><Download />下载封面</a>
+            <button v-if="auth.authed" :disabled="!draft.trim()" @click="fill">填入首页</button>
+          </div>
+          <input
+            v-if="shareUrl"
+            :value="shareUrl"
+            aria-label="模板链接"
+            readonly
+            @focus="($event.target as HTMLInputElement).select()"
+          />
           <div class="flex gap-2 mt-5">
             <button class="btn-ghost" @click="copy">
               <component :is="copied ? Check : Copy" :size="15" />{{ copied ? '已复制' : '复制' }}
             </button>
             <button class="btn-primary flex-1" :disabled="!draft.trim()" @click="use">
               带入工作台 <ArrowUpRight :size="16" />
+            </button>
+          </div>
+          <div class="similar">
+            <button v-for="e in similar" :key="e.id" @click="open(e)">
+              <img :src="picture(e)" alt="" />{{ e.template.title }}
             </button>
           </div>
         </div>
@@ -462,6 +605,155 @@ textarea {
   }
   .like {
     right: 7px;
+  }
+}
+.topics,
+.links,
+.links button,
+.links a,
+.photo span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.topics {
+  margin-bottom: 18px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.topics button {
+  color: #a0a0b6;
+  border: 1px solid #ffffff12;
+  border-radius: 8px;
+  font-size: 12px;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+.topics button[aria-pressed='true'],
+.topics button:hover {
+  color: #d2c4ff;
+  border-color: #ad8aff5c;
+  background: #2b2340;
+}
+.rank-note {
+  margin: 0 0 16px;
+  font-size: 12px;
+  color: #aaa8bc;
+}
+.tiles {
+  grid-auto-rows: min(1vw, 17px);
+  row-gap: 0;
+}
+article {
+  grid-row-end: span var(--rows);
+  margin-bottom: 16px;
+}
+.photo {
+  aspect-ratio: auto;
+  height: 100%;
+}
+.photo canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.photo span {
+  gap: 4px;
+}
+.links {
+  margin-top: 12px;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.links button,
+.links a {
+  font-size: 12px;
+  color: #cdc0f6;
+  gap: 4px;
+}
+.links svg {
+  width: 14px;
+}
+.similar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin-top: 18px;
+}
+.similar button {
+  border-radius: 9px;
+  overflow: hidden;
+  text-align: left;
+  font-size: 11px;
+  color: #c8c8db;
+}
+.similar img {
+  width: 100%;
+  height: 63px;
+  object-fit: cover;
+  margin-bottom: 5px;
+  border-radius: 8px;
+}
+.similar button:hover {
+  color: white;
+}
+@media (max-width: 1150px) {
+  .tiles {
+    grid-auto-rows: 1.2vw;
+  }
+}
+@media (max-width: 930px) {
+  .tiles {
+    grid-auto-rows: 1.63vw;
+  }
+}
+@media (max-width: 700px) {
+  .tiles {
+    grid-auto-rows: 2.43vw;
+  }
+  article {
+    margin-bottom: 10px;
+  }
+  .filters {
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .filters button {
+    flex: none;
+    padding: 6px 8px;
+  }
+  .topics {
+    margin-bottom: 12px;
+  }
+  .similar img {
+    height: 54px;
+  }
+  .photo span {
+    font-size: 9px;
+    padding: 4px 6px;
+  }
+  .edit .close {
+    top: 9px;
+    right: 9px;
+    z-index: 2;
+  }
+  .bar {
+    margin-top: 23px;
+    margin-bottom: 10px;
+  }
+  .bar h2 {
+    font-size: 19px;
+  }
+  .edit {
+    padding: 15px;
+  }
+  .mix {
+    height: 34px;
+  }
+  .bar label {
+    height: 34px;
   }
 }
 </style>

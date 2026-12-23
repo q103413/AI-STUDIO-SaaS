@@ -13,6 +13,8 @@ export interface Toast {
 export const useUiStore = defineStore('ui', () => {
   const toasts = ref<Toast[]>([])
   // 积分充值面板是全局弹窗：顶栏、积分不足提示都能打开它
+  const sharedIdea=ref('')
+  const featuredModel=ref<{index:number;color:string;expanded:boolean}|null>(null)
   const motionRecipe=ref('')
   const labImport=ref('')
   const openShelf=ref(false)
@@ -56,7 +58,7 @@ export const useUiStore = defineStore('ui', () => {
 
   return {
     toasts,
-    motionRecipe,localWorks,openShelf,openBoard,labImport,canvasImport,pointsOpen,
+    sharedIdea,featuredModel,motionRecipe,localWorks,openShelf,openBoard,labImport,canvasImport,pointsOpen,
     paletteOpen,
     achievementsOpen,
     view,

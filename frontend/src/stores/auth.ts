@@ -75,7 +75,7 @@ export const useAuthStore = defineStore('auth', () => {
     user.value=guestUser
   }
   async function logout() {
-    if(visiting.value){leaveVisitor();clearLocal();location.reload();return}
+    if(visiting.value){leaveVisitor();clearLocal();return}
     try {
       if (token.value) await api.logout()
     } catch {

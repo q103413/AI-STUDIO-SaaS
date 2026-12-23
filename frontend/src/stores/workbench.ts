@@ -61,6 +61,8 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     exampleId?: string
     prompt?: string
     rework?: AppliedPreset
+    referenceFile?: File
+    exactModelId?: string
   } | null>(null)
 
   function setScene(id: string) {

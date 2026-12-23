@@ -177,10 +177,18 @@ onMounted(async () => {
       }
       if(pe.rework){
         store.applyPreset(pe.rework)
+        if (pe.exactModelId) {
+          const match = store.models.find(m => m.id === pe.exactModelId && m.task_type === pe.rework?.kind)
+          if (match) store.selectedModelId = match.id
+          else ui.info('模型已变更，请重新确认所选模型')
+        }
         await nextTick()
         composer.value?.setPrompt(pe.rework.prompt)
         composer.value?.setStyle(pe.rework.style||'')
         Object.assign(params,pe.rework.params||{})
+        if (pe.referenceFile && (model.value?.capabilities.max_ref_images ?? 0)>0) {
+          await onUpload([pe.referenceFile])
+        }
       }
       store.pendingEntry = null
     }

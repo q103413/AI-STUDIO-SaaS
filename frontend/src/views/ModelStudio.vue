@@ -66,7 +66,11 @@ const left = ref(true),
 const title = computed(() => item.value?.series || imported.value);
 function ready(instance: StudioScene) {
   scene = instance;
-  choose(0);
+  const start = ui.featuredModel;
+  ui.featuredModel = null;
+  choose(start?.index ?? 0);
+  if (start?.color) surface(start.color, 0);
+  if (start?.expanded) spread(100);
 }
 function spinning(on: boolean) {
   spin.value = on;

@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   ChevronDown, Coins, Command, LayoutDashboard, LogOut, Plus, RefreshCw, Trophy, UserRound, Wifi, WifiOff, Sparkles, LogIn,
 } from 'lucide-vue-next'
+import { visitor } from '@/api/experience'
 import { useWorkbenchStore } from '@/stores/workbench'
 import { useSseStore } from '@/stores/sse'
 import { useUiStore } from '@/stores/ui'
@@ -143,9 +144,13 @@ function openAchievements() {
   ui.openAchievements()
 }
 
+function jump(id:string){
+  document.getElementById(id)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+}
 async function logout() {
-  if(auth.visiting && store.jobs.length && !window.confirm('体验作品只保留到刷新或退出。已下载需要保留的作品，确认返回登录页？'))return
+  if(auth.visiting && visitor.jobs().length && !window.confirm('体验作品只保留到刷新或退出。已下载需要保留的作品，确认返回登录页？'))return
   menuOpen.value = false
+  history.replaceState(null, '', location.pathname + location.search + '#login')
   await auth.logout()
   location.reload()
 }
@@ -156,7 +161,9 @@ async function logout() {
 
 
     <StudioSwitch/>
-    <button v-if="ui.view==='home'" class="poster-nav" @click="poster?.show()"><Sparkles :size="16"/>海报工坊</button>
+    <button v-if="ui.view==='home'" class="poster-nav max-lg:!hidden" @click="jump('models-hub')">模型中心</button>
+    <button v-if="ui.view==='home'" class="poster-nav max-lg:!hidden" @click="jump('inspiration')">灵感发现</button>
+    <button v-if="ui.view==='home'" class="poster-nav"  @click="poster?.show()"><Sparkles :size="16"/>海报工坊</button>
     <div v-if="isProject" class="flex items-center gap-1 min-w-0">
       <select aria-label="当前项目" :value="store.currentProjectId"
         class="input-base h-9 px-2 sm:px-3 bg-ink-850 w-[96px] sm:w-auto sm:max-w-[142px] min-w-0 truncate"
@@ -301,7 +308,7 @@ async function logout() {
 
 <style scoped>
 .studio-top{background:#0e0e16;backdrop-filter:none;z-index:25;border-color:#ffffff10}
-.guest-tag,.poster-nav{display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:13px;color:#cdc8e9}
+.poster-nav{padding:8px 6px}.poster-nav:hover{color:white}.guest-tag,.poster-nav{display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:13px;color:#cdc8e9}
 .guest-tag{font-size:12px;color:#c8bbff;border-radius:30px;border:1px solid #af91ff33;background:#b596ff0d;padding:6px 11px}
 .guest-tag:before{content:'';width:6px;height:6px;background:#ac94ff;border-radius:100%}
 .project-dialog{width:min(92vw,380px);margin:auto;border-radius:20px;background:#151520;color:white;border:1px solid #ffffff22}
