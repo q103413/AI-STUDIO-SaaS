@@ -1,3 +1,4 @@
+import type { Lab } from '@/labs/suite/catalog'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api } from '@/api'
@@ -27,7 +28,15 @@ export const useUiStore = defineStore('ui', () => {
   // 成就墙（我的创作）：顶栏头像菜单、命令面板共用
   const achievementsOpen = ref(false)
   // 顶层视图：首页 / 工作台 / 管理后台 / Agent Studio / 作品画廊 / 3D 模型工坊 / AI 画布 / Astra 体验 / 多模态实验室 / AI 导演工作站 / 3D 世界工坊
-  const view = ref<'home' | 'workbench' | 'admin' | 'agent' | 'gallery' | 'modelstudio' | 'canvas' | 'astra' | 'multimodal' | 'director' | 'gaussian' | 'motion' | 'board'>('home')
+  const lab = ref<Lab>('host')
+  const briefIndex = ref(-1)
+  function openLab(id:Lab,index=-1){
+    briefIndex.value=index
+    lab.value=id
+    view.value='suite'
+    window.scrollTo(0,0)
+  }
+  const view = ref<'suite' | 'home' | 'workbench' | 'admin' | 'agent' | 'gallery' | 'modelstudio' | 'canvas' | 'astra' | 'multimodal' | 'director' | 'gaussian' | 'motion' | 'board'>('home')
   // 站点公开配置（后台可改）：公告、是否开放注册、注册赠送积分
   const site = ref<PublicSettings | null>(null)
   const siteName = computed(() => site.value?.site_name || 'AI Studio Workbench')
@@ -57,7 +66,7 @@ export const useUiStore = defineStore('ui', () => {
   }
 
   return {
-    toasts,
+    lab,openLab,briefIndex,toasts,
     sharedIdea,featuredModel,motionRecipe,localWorks,openShelf,openBoard,labImport,canvasImport,pointsOpen,
     paletteOpen,
     achievementsOpen,

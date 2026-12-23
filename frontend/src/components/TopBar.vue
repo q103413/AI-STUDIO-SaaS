@@ -9,6 +9,8 @@ import { useWorkbenchStore } from '@/stores/workbench'
 import { useSseStore } from '@/stores/sse'
 import { useUiStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
+import { Presentation } from 'lucide-vue-next'
+import { tour } from '@/labs/suite/catalog'
 import StudioSwitch from './StudioSwitch.vue'
 import PosterLab from './home/PosterLab.vue'
 import Achievements from './Achievements.vue'
@@ -176,6 +178,7 @@ async function logout() {
     </div>
 
     </template>
+    <button v-if="ui.view==='home'" class="tour-launch" aria-label="演示模式" title="全屏演示" @click="tour();ui.openLab('tour')"><Presentation :size="17"/><span>演示模式</span></button>
     <!-- 环境状态 -->
     <div class="identity flex items-center gap-2">
       <div
@@ -345,4 +348,9 @@ async function logout() {
   .identity button:has(.rounded-lg) svg{display:none}
 }
 
+</style>
+
+<style scoped>
+.tour-launch{display:flex;gap:6px;align-items:center;justify-content:center;white-space:nowrap;background:linear-gradient(120deg,#6c8cff,#8b5cf6);color:white;border-radius:11px;padding:9px 12px;font-size:13px;font-weight:650}
+@media(max-width:1200px){.tour-launch span{display:none}.tour-launch{padding:8px}}
 </style>

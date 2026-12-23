@@ -45,6 +45,11 @@ import { NODE_CAPABILITIES, type WFNode, type WorkflowNodeType, type WorkflowNod
 import type { TaskType } from '@/types'
 
 const wf = useWorkflowStore()
+const displayedEdges = computed(() => {
+  if (!wf.running || matchMedia('(prefers-reduced-motion: reduce)').matches) return wf.edges
+  const running = new Set(wf.nodes.filter(n => n.data.status === 'running').map(n => n.id))
+  return wf.edges.map(edge => running.has(edge.target) ? { ...edge, animated: true } : edge)
+})
 const wb = useWorkbenchStore()
 const sse = useSseStore()
 const ui = useUiStore()
@@ -457,7 +462,7 @@ onBeforeUnmount(() => sse.close())
       <div class="flex-1 min-w-0 relative">
         <VueFlow ref="flow"
           :nodes="(wf.nodes as any)"
-          :edges="(wf.edges as any)"
+          :edges="(displayedEdges as any)"
           :node-types="nodeTypes"
           :nodes-draggable="true"
           :nodes-connectable="true"

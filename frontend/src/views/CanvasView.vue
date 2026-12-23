@@ -20,6 +20,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-vue-next'
+import {png,picture,cover} from '@/labs/suite/media'
 import TopBar from '@/components/TopBar.vue'
 import CanvasStage from '@/components/canvas/CanvasStage.vue'
 import LayerPanel from '@/components/canvas/LayerPanel.vue'
@@ -135,8 +136,43 @@ function exportPng() {
   ui.ok('已导出 PNG')
 }
 
-function aiEditBlocked() {
-  ui.info('AI 编辑尚未接入', '后端暂无图像编辑接口，当前为前端交互演示')
+const selectionEffect=ref('复古胶片')
+const applying=ref(false)
+async function editLayer(expand=false) {
+  if(!expand&&!store.selection)return
+  try{
+    applying.value=true
+    const art=stageRef.value?.sampleArt(expand?undefined:store.selection!)
+    if(!art)return ui.info('请先在画布中添加图片或图层')
+    const {image}=art
+    let {x,y,width,height}=art
+    const out=document.createElement('canvas')
+    const horizontal=['left','right'].includes(store.outpaintDirection)
+    const left=store.outpaintDirection==='left',top=store.outpaintDirection==='top'
+    out.width=Math.max(1,Math.round(image.width*(expand&&horizontal?.35:1)))
+    out.height=Math.max(1,Math.round(image.height*(expand&&!horizontal?.35:1)))
+    const c=out.getContext('2d')!
+    const label=expand?'镜像扩展':selectionEffect.value
+    if(expand){
+      const dx=left?0:image.width-out.width,dy=top?0:image.height-out.height
+      c.translate(horizontal?out.width:0,horizontal?0:out.height)
+      c.scale(horizontal?-1:1,horizontal?1:-1)
+      c.drawImage(image,dx,dy,out.width,out.height,0,0,out.width,out.height)
+      if(horizontal){x+=left?-width*.35:width;width*=.35}
+      else{y+=top?-height*.35:height;height*=.35}
+    }else if(label==='参考图替换'){
+      if(!refImages.value.length)return ui.info('请在参考图区上传图片')
+      cover(c,await picture(refImages.value[0].src))
+    }else{
+      c.filter=label==='复古胶片'?'sepia(.8) saturate(1.4)':label==='局部虚化'?'blur(8px)':'grayscale(1)'
+      c.drawImage(image,0,0)
+    }
+    const src=URL.createObjectURL(await png(out))
+    store.addItem({...store.makeImage(src,label,out.width,out.height,x,y),width,height})
+    clearSelection()
+    store.setTool('select')
+    ui.ok('已添加'+label+'图层','本地处理，可用撤销恢复')
+  }catch(e){ui.err('编辑失败',String(e))}finally{applying.value=false}
 }
 
 function clearSelection() {
@@ -244,41 +280,38 @@ const drawer = ref<'left'|'right'|''>('')
         <div class="flex-1 min-h-0 flex flex-col">
           <div class="h-10 px-3 flex items-center gap-1.5 border-b border-line/70 shrink-0">
             <Wand2 class="w-3.5 h-3.5 text-brand-soft" />
-            <span class="text-[12px] font-medium text-txt">AI 编辑</span>
-            <span class="ml-auto chip text-[10px] bg-warn/15 text-warn border border-warn/30">未接入</span>
+            <span class="text-[12px] font-medium text-txt">画面编辑</span>
+            <span class="ml-auto chip text-[10px] bg-warn/15 text-warn border border-warn/30">本地处理</span>
           </div>
 
           <div class="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
             <!-- 局部选区 / Inpainting -->
             <section v-if="hasSelection" class="rounded-xl border border-brand/30 bg-brand/5 p-2.5 space-y-2">
               <div class="flex items-center justify-between">
-                <span class="text-[11.5px] font-medium text-txt">局部选区（Inpainting）</span>
+                <span class="text-[11.5px] font-medium text-txt">局部选区</span>
                 <button class="btn-icon !w-6 !h-6" title="清除选区" @click="clearSelection"><X class="w-3.5 h-3.5" /></button>
               </div>
               <p class="text-[10px] text-muted">
                 选区 {{ Math.round(store.selection!.x) }}, {{ Math.round(store.selection!.y) }} · {{ Math.round(store.selection!.width) }} × {{ Math.round(store.selection!.height) }}
               </p>
-              <textarea
-                v-model="store.prompt"
-                rows="2"
-                class="input-base w-full text-[12px] resize-none"
-                placeholder="描述要在选区内生成的内容…"
-              ></textarea>
-              <button class="btn-primary w-full h-8 text-[12px] gap-1.5" @click="aiEditBlocked">
-                <Sparkles class="w-3.5 h-3.5" />AI 填充（未接入）
+              <select v-model="selectionEffect" class="input-base w-full text-xs" aria-label="局部演示效果">
+                <option v-for="v in ['复古胶片','黑白','局部虚化','参考图替换']" :key="v">{{v}}</option>
+              </select>
+              <button :disabled="applying" class="btn-primary w-full h-8 text-[12px] gap-1.5" @click="editLayer()">
+                <Sparkles class="w-3.5 h-3.5" />局部填充 · 本地演示
               </button>
             </section>
 
             <!-- 无选区时提示 -->
             <section v-else class="rounded-xl border border-line/70 bg-ink-850/50 p-2.5">
               <p class="text-[11px] text-faint leading-relaxed">
-                用左侧「选区」工具拖出局部区域，即可在此体验 Inpainting 交互（AI 后端未接入，仅前端演示）。
+                用左侧「选区」工具拖出局部区域，即可在此使用滤镜或第一张参考图替换选区。
               </p>
             </section>
 
             <!-- Outpainting -->
             <section class="rounded-xl border border-line/70 bg-ink-850/50 p-2.5 space-y-2">
-              <span class="text-[11.5px] font-medium text-txt">扩展画布（Outpainting）</span>
+              <span class="text-[11.5px] font-medium text-txt">扩展画布</span>
               <div class="grid grid-cols-4 gap-1.5">
                 <button
                   v-for="d in OUTPAINT_DIRECTIONS"
@@ -290,14 +323,9 @@ const drawer = ref<'left'|'right'|''>('')
                   {{ d.label }}
                 </button>
               </div>
-              <textarea
-                v-model="store.prompt"
-                rows="2"
-                class="input-base w-full text-[12px] resize-none"
-                placeholder="描述扩展方向外要生成的内容…"
-              ></textarea>
-              <button class="btn-primary w-full h-8 text-[12px] gap-1.5" @click="aiEditBlocked">
-                <Expand class="w-3.5 h-3.5" />AI 扩图（未接入）
+              <p class="text-[11px] text-muted">沿画面边缘镜像延伸 35%，单独添加图层，不调用模型。</p>
+              <button :disabled="applying" class="btn-primary w-full h-8 text-[12px] gap-1.5" @click="editLayer(true)">
+                <Expand class="w-3.5 h-3.5" />镜像扩图
               </button>
             </section>
 

@@ -1,6 +1,6 @@
 /**
  * AI Canvas 数据定义：画布元素类型、工具、选区与 AI 编辑指令。
- * 本模块只做真实的画布编辑与前端交互，AI 编辑后端尚未接入，统一走「未接入」态。
+ * 本模块只做真实的画布编辑与前端交互，局部填充和镜像扩展均在浏览器内完成。
  */
 
 export type CanvasTool = 'select' | 'pan' | 'text' | 'rect' | 'mask' | 'outpaint'
@@ -54,7 +54,7 @@ export const CANVAS_TOOLS: { id: CanvasTool; name: string; hint: string }[] = [
   { id: 'text', name: '文本', hint: '点击画布放置文本' },
   { id: 'rect', name: '矩形', hint: '拖出矩形色块 / 参考框' },
   { id: 'mask', name: '选区', hint: '拖出局部选区，用于 Inpainting / Mask' },
-  { id: 'outpaint', name: '扩展', hint: '选择扩展方向后点击 AI 扩图（未接入）' },
+  { id: 'outpaint', name: '扩展', hint: '选择方向后点击镜像扩图' },
 ]
 
 export const TEXT_COLORS = ['#f8fafc', '#8b5cf6', '#6c8cff', '#22d3ee', '#34d399', '#f59e0b', '#ef4444', '#ec4899']

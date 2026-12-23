@@ -194,7 +194,7 @@ function initStage() {
   /* 空白区域交互：平移 / 取消选中 / 放置文本 / 画矩形 / 画选区 */
   stage.on('mousedown touchstart', (e) => {
     const clickedEmpty = e.target === stage
-    if (clickedEmpty && store.tool !== 'select') {
+    if (store.tool === 'mask' || (clickedEmpty && ['rect','text'].includes(store.tool))) {
       const p = stage!.getPointerPosition()
       if (p) drawStart = { x: p.x, y: p.y, scale: stage!.scaleX() }
       return
@@ -248,7 +248,7 @@ function drawShapePreview(pos: { x: number; y: number }) {
 
   if (store.tool === 'mask' || store.tool === 'rect') {
     if (!maskRect) {
-      maskRect = new Konva.Rect({ fill: 'rgba(139,92,246,0.12)', stroke: '#8b5cf6', strokeWidth: 1.5, dash: [6, 4] })
+      maskRect = new Konva.Rect({ listening:false, fill: 'rgba(139,92,246,0.12)', stroke: '#8b5cf6', strokeWidth: 1.5, dash: [6, 4] })
       overlayLayer?.add(maskRect)
     }
     maskRect.position({ x, y })
@@ -377,6 +377,16 @@ function resetView() {
   stage.batchDraw()
 }
 
+// Capture the artwork without the selection overlay, in logical canvas coordinates.
+function sampleArt(area?: {x:number;y:number;width:number;height:number}) {
+  if (!stage || !itemsLayer || !itemsLayer.getChildren().some(n=>n.visible())) return
+  const zoom = stage.scaleX()
+  const rect = area ? {x:area.x*zoom+stage.x(),y:area.y*zoom+stage.y(),width:area.width*zoom,height:area.height*zoom} : itemsLayer.getClientRect()
+  if(!rect.width || !rect.height) return
+  const pixelRatio=Math.min(2/zoom, 2400/Math.max(rect.width,rect.height))
+  return {image:itemsLayer.toCanvas({...rect,pixelRatio}),x:(rect.x-stage.x())/zoom,y:(rect.y-stage.y())/zoom,width:rect.width/zoom,height:rect.height/zoom}
+}
+
 function exportPNG(): string | null {
   if (!stage) return null
   if(!itemsLayer||!itemsLayer.getChildren().some(n=>n.visible()))return null
@@ -450,6 +460,13 @@ watch(
   },
 )
 
+watch(()=>store.selection, sel=>{
+  if(!maskRect)return
+  if(sel)maskRect.setAttrs(sel)
+  maskRect.visible(!!sel)
+  overlayLayer?.batchDraw()
+})
+
 /* 选中变化 → 同步 Transformer */
 watch(
   () => store.selectedIds,
@@ -461,7 +478,7 @@ defineExpose({
   addImageToCanvas,
   zoomBy,
   resetView,
-  exportPNG,
+  exportPNG, sampleArt,
   onDrop,
 })
 </script>

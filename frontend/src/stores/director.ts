@@ -5,7 +5,6 @@ import { api } from '@/api'
 import type { Plan } from '@/types'
 import {
   buildDirectorDemo,
-  buildEmptyDemo,
   type CharacterItem,
   type DirectorMeta,
   type DirectorShot,
@@ -114,11 +113,21 @@ export const useDirectorStore = defineStore('director', () => {
     }
   }
 
-  /** 加载演示项目（无真实分镜，明确演示） */
+  /** 本地示例只用于编辑和预演，不提交生成任务。 */
   function loadDemo() {
-    const demo = buildEmptyDemo()
+    const beats = [
+      ['海边拾信', '暮色里，旅人在海边拾起一封泛白的信', '那封信，来自天空。'],
+      ['飞鱼引路', '银白飞鱼越过晨雾，朝云海深处游去', '它说，跟随发光的鱼。'],
+      ['潮水倒映', '旅人的脚步在浅滩荡开层层涟漪', '海水映出另一个世界。'],
+      ['穿过云海', '云层裂开一道光，远处群山苏醒', '原来云海也有潮汐。'],
+    ]
+    brief.value = '云海来信，旅人跟随飞鱼寻找寄信人'
+    const demo = buildDirectorDemo(brief.value, beats.map(([title,prompt],i)=>({
+      title,prompt,index:i+1,duration:[3,4,3,5][i],ratio:ratio.value,model_id:'',
+    })))
     plan.value = null
-    shots.value = []
+    shotCount.value = beats.length
+    shots.value = demo.directorShots.map((s,i)=>({...s,narration:beats[i][2]}))
     meta.value = demo.meta
     scenes.value = demo.scenes
     characters.value = demo.characters

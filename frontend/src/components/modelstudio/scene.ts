@@ -108,8 +108,9 @@ export class StudioScene {
   constructor(
     private host: HTMLElement,
     interaction: () => void,
+    transparent = false,
   ) {
-    const r = (this.renderer = new T.WebGLRenderer({ antialias: true, alpha: false }));
+    const r = (this.renderer = new T.WebGLRenderer({ antialias: true, alpha: transparent }));
     r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     r.toneMapping = T.ACESFilmicToneMapping;
     r.toneMappingExposure = 0.82;
@@ -438,6 +439,26 @@ export class StudioScene {
     this.background = backdrop(index);
     this.scene.background = this.background;
     this.dirty = true;
+  }
+  // Offscreen product layer. Restore the viewer before its next animation frame.
+  productLayer() {
+    const {renderer, scene} = this;
+    const before = scene.background;
+    const dim = renderer.getSize(new T.Vector2()), dpr = renderer.getPixelRatio();
+    const layer = document.createElement('canvas');
+    try {
+      scene.background = null;
+      renderer.setDrawingBufferSize(dim.x, dim.y, 1350 / Math.max(dim.x, dim.y));
+      renderer.render(scene, this.camera);
+      layer.width = renderer.domElement.width;
+      layer.height = renderer.domElement.height;
+      layer.getContext('2d')!.drawImage(renderer.domElement,0,0);
+      return layer;
+    } finally {
+      scene.background = before;
+      renderer.setDrawingBufferSize(dim.x, dim.y, dpr);
+      this.dirty = true;
+    }
   }
   snapshot() {
     const renderer = this.renderer,

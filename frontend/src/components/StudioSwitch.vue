@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { labs } from '@/labs/suite/catalog';
 import { Blend, PanelsTopLeft } from 'lucide-vue-next';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import {
@@ -68,7 +69,8 @@ const starters = [
   ['video', '视频生成', '从分镜示例进入工作台', Film, '视频 video', '视频生成', '#72c9ff'],
   ['doc', '文案写作', '从文案模板进入工作台', PenLine, '写作 doc', '文案写作', '#69e3c2'],
 ] as const;
-const tools = [...mainPages, ...studios, ...starters];
+const extra = labs.map((l) => [l.id, l.name, l.sub, l.icon, '工作区 ' + l.id] as const);
+const tools = [...mainPages, ...studios, ...starters, ...extra];
 type Destination = (typeof tools)[number][0];
 const starts = {
   image: { sceneId: 'ecom', taskFilter: 'image', applyTemplate: true },
@@ -76,7 +78,71 @@ const starts = {
   doc: { sceneId: 'writing', taskFilter: 'doc', applyTemplate: true },
 } as const;
 const home = computed(() => ui.view === 'home');
-const visibleTools = computed(() => (home.value ? [...studios, ...starters] : [...studios]));
+const defaults = [...studios, ...starters];
+const order = ref<string[]>([]);
+const orderKey = 'studio-deck-' + auth.user?.id;
+try {
+  const ids = JSON.parse(localStorage.getItem(orderKey) || '[]');
+  if (Array.isArray(ids)) order.value = ids;
+  document.documentElement.classList.toggle('deck-small', localStorage.getItem('studio-density') === 'small');
+} catch {}
+const visibleTools = computed(() =>
+  (home.value ? [...defaults] : [...studios]).sort((a, b) => {
+    const rank = (id: string) => (order.value.includes(id) ? order.value.indexOf(id) : defaults.length);
+    return rank(a[0]) - rank(b[0]);
+  }),
+);
+const covers: Record<string, string> = {
+  modelstudio: '/models/camera.webp',
+  director: '/heroes/comic.jpg',
+  gaussian: '/heroes/sky.webp',
+  agent: '/heroes/finance.jpg',
+  motion: '/heroes/music.jpg',
+  canvas: '/heroes/guochao.jpg',
+  board: '/thumbs/guochao-1.jpg',
+  multimodal: '/thumbs/finance-2.jpg',
+  astra: '/heroes/eclipse.webp',
+  image: '/heroes/ecom.jpg',
+  video: '/thumbs/comic-2.jpg',
+  doc: '/heroes/writing.jpg',
+};
+const preview = ref<{ x: number; y: number; id: string; name: string; desc: string }>();
+let dragging = '',
+  timer = 0;
+function hidePreview() {
+  clearTimeout(timer);
+  preview.value = undefined;
+}
+function hint(e: MouseEvent, id: string, name: string, desc: string) {
+  hidePreview();
+  if (dragging || !matchMedia('(hover:hover) and (min-width:1001px)').matches) return;
+  const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  timer = window.setTimeout(
+    () =>
+      (preview.value = {
+        id,
+        name,
+        desc,
+        x: Math.max(10, Math.min(innerWidth - 248, box.x + box.width / 2 - 119)),
+        y: box.bottom + 7,
+      }),
+    330,
+  );
+}
+function reorder(id: string) {
+  if (!dragging || id === dragging) return;
+  const ids: string[] = visibleTools.value.map((v) => v[0]);
+  const target = ids.indexOf(id);
+  ids.splice(ids.indexOf(dragging), 1);
+  ids.splice(target, 0, dragging);
+  order.value = ids;
+  dragging = '';
+  try {
+    localStorage.setItem(orderKey, JSON.stringify(ids));
+  } catch {
+    ui.info('排序仅本次有效');
+  }
+}
 const key = 'studio-pinned-' + auth.user?.id;
 const pins = ref<string[]>([]);
 try {
@@ -113,6 +179,11 @@ async function launch() {
 }
 function go(id: Destination) {
   menu.value?.close();
+  hidePreview();
+  if (id === 'host' || id === 'arena' || id === 'drama' || id === 'cases' || id === 'cut' || id === 'photo') {
+    ui.openLab(id);
+    return;
+  }
   if (id === 'image' || id === 'video' || id === 'doc') {
     if (ui.view === 'workbench') return;
     workbench.pendingEntry = starts[id];
@@ -147,7 +218,10 @@ function keys(e: KeyboardEvent) {
 }
 watch(query, () => (focus.value = 0));
 onMounted(() => window.addEventListener('keydown', keys));
-onBeforeUnmount(() => window.removeEventListener('keydown', keys));
+onBeforeUnmount(() => {
+  hidePreview();
+  window.removeEventListener('keydown', keys);
+});
 </script>
 <template>
   <div class="top-line" :class="{ landing: home, project: ui.view === 'workbench' || ui.view === 'agent' }">
@@ -178,7 +252,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keys));
       v-for="[id, name, desc, icon, , short, color] in visibleTools"
       :key="id"
       :data-tool="id"
-      :title="name + ' · ' + desc"
+      :draggable="home"
+      @dragstart="
+        hidePreview();
+        dragging = id;
+      "
+      @dragend="dragging = ''"
+      @dragover.prevent
+      @drop.prevent="reorder(id)"
+      @mouseenter="hint($event, id, name, desc)"
+      @mouseleave="hidePreview"
       :aria-label="name"
       :aria-current="ui.view === id ? 'page' : undefined"
       :style="{ '--accent': color }"
@@ -190,6 +273,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keys));
     </button>
   </nav>
   <Teleport to="body">
+    <div v-if="preview" class="tool-tip" :style="{ left: preview.x + 'px', top: preview.y + 'px' }">
+      <div><img :src="covers[preview.id]" alt="" /></div>
+      <strong>{{ preview.name }}</strong>
+      <p>{{ preview.desc }}</p>
+      <small v-if="home">拖动图标调整顺序</small>
+    </div>
     <dialog ref="menu" class="launcher" aria-label="创作工具" @click.self="menu?.close()">
       <section>
         <label
@@ -227,6 +316,75 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keys));
   </Teleport>
 </template>
 <style scoped>
+.tool-tip {
+  position: fixed;
+  width: 238px;
+  background: #191923;
+  color: white;
+  padding: 9px 9px 13px;
+  border-radius: 15px;
+  border: 1px solid #ffffff21;
+  box-shadow: 0 15px 38px #03031880;
+  pointer-events: none;
+  z-index: 80;
+  font-size: 14px;
+}
+.tool-tip div {
+  overflow: hidden;
+  border-radius: 9px;
+  margin-bottom: 8px;
+}
+.tool-tip img {
+  width: 100%;
+  height: 105px;
+  object-fit: cover;
+}
+.tool-tip small,
+.tool-tip p {
+  display: block;
+  color: #c1bcd6;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.tool-tip small {
+  color: #ada0fc;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tool-tip img {
+    animation: toolZoom 4s ease-out forwards;
+  }
+  @keyframes toolZoom {
+    to {
+      transform: scale(1.13);
+    }
+  }
+}
+html.deck-small .landing.tool-deck button {
+  min-height: 37px;
+  gap: 4px;
+  font-size: 12px;
+}
+html.deck-small .landing.tool-deck button .glyph {
+  display: none;
+}
+@media (min-width: 1250px) {
+  html.deck-small .landing.tool-deck button {
+    flex-direction: row;
+  }
+  html.deck-small .landing.tool-deck button .glyph {
+    display: grid;
+    width: 19px;
+    height: 20px;
+    background: none;
+    border: none;
+    box-shadow: none;
+  }
+  html.deck-small .landing.tool-deck .glyph svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
 .links,
 .top-line,
 .links button,

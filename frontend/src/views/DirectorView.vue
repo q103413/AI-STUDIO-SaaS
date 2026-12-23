@@ -55,6 +55,7 @@ async function onRun() {
         </span>
         <span v-else class="ml-auto text-[10px] text-faint">未开始</span>
 
+        <button v-if="d.shots.length" class="btn-primary h-7 px-3 text-xs" @click="ui.openLab('cut',-2)">转到剪辑台</button>
         <button v-if="hasResult" class="ml-2 btn-ghost h-7 px-2 text-[11px]" title="清空当前导演项目" @click="d.clearAll()">
           <Trash2 class="w-3 h-3" />清空
         </button>

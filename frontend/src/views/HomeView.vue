@@ -9,6 +9,7 @@ import type { Job, AIModel } from '@/types';
 import type { ExampleItem } from '@/data/scenarios';
 import CreativeLaunch from '@/components/home/CreativeLaunch.vue';
 import ModelCenter from '@/components/home/ModelCenter.vue';
+import LaunchRow from '@/labs/suite/LaunchRow.vue';
 import FeaturedStudios from '@/components/home/FeaturedStudios.vue';
 import Inspiration from '@/components/home/Inspiration.vue';
 import HomeStats from '@/components/home/HomeStats.vue';
@@ -87,6 +88,7 @@ function applyExample(item: ExampleItem, prompt: string) {
         @board="ui.openBoard"
         @choose="ideas?.preview($event)"
       />
+      <LaunchRow />
       <FeaturedStudios />
       <ModelCenter
         :models="models"

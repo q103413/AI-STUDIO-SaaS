@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { StudioScene } from './scene';
 
+const props=defineProps<{transparent?:boolean}>()
 const emit = defineEmits<{
   ready: [studio: StudioScene];
   interact: [];
@@ -11,7 +12,7 @@ const surface = ref<HTMLElement>();
 let scene: StudioScene | undefined;
 onMounted(() => {
   try {
-    scene = new StudioScene(surface.value!, () => emit('interact'));
+    scene = new StudioScene(surface.value!, () => emit('interact'),props.transparent);
   } catch (error) {
     console.error(error);
     emit('unavailable');

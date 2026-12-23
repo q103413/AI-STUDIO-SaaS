@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Sparkles } from 'lucide-vue-next'
 import Workbench from '@/views/Workbench.vue'
 import HomeView from '@/views/HomeView.vue'
@@ -11,6 +11,8 @@ import { setUnauthorizedHandler } from '@/api'
 
 // 重量级视图按需加载：Agent Studio（Vue Flow）、画廊（瀑布流）、管理后台、3D 模型工坊（Three.js）、AI 画布（Konva）、Astra 体验（marked/highlight.js）、AI 导演工作站、3D 世界工坊（Gaussian Splatting）
 // 仅在首次进入对应视图时拉取 chunk，减小首屏 bundle。
+import {labs} from '@/labs/suite/catalog'
+const Suite = defineAsyncComponent(() => import('@/labs/suite/Suite.vue'))
 const MotionView = defineAsyncComponent(() => import('@/labs/MotionView.vue'))
 const BoardView = defineAsyncComponent(() => import('@/labs/BoardView.vue'))
 const AdminView = defineAsyncComponent(() => import('@/views/AdminView.vue'))
@@ -61,8 +63,19 @@ onMounted(async () => {
     if(destination==='motion'||destination==='board')ui.view=destination
     if(destination==='models')ui.view='modelstudio'
   }
+  openSuiteLink()
+  window.addEventListener('hashchange',openSuiteLink)
   ui.loadSite()
 })
+onBeforeUnmount(()=>window.removeEventListener('hashchange',openSuiteLink))
+function openSuiteLink(){
+  const destination=location.hash.slice(1)
+  const route=labs.find(x=>x.id===destination)
+  if(route||destination==='tour'){
+    history.replaceState(null,'',location.pathname+location.search)
+    ui.openLab(route?.id??'tour')
+  }
+}
 </script>
 
 <template>
@@ -77,6 +90,7 @@ onMounted(async () => {
 
   <AuthView v-else-if="!auth.authed" />
   <AdminView v-else-if="showAdmin" />
+  <Suite v-else-if="ui.view==='suite'" />
   <MotionView v-else-if="ui.view==='motion'" />
   <BoardView v-else-if="ui.view==='board'" />
   <HomeView v-else-if="showHome" />

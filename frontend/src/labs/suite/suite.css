@@ -1,0 +1,329 @@
+.suite {
+  --accent: #baacff;
+  --tone: #8b72ff;
+  --glow: #9875ff20;
+  --fill: linear-gradient(115deg, #6882fc, #9651ef);
+  --line: #ffffff16;
+  background: radial-gradient(ellipse at 55% 0, var(--glow), transparent 60%), #0d0e11;
+  color: #f5f5ff;
+  font-size: 14px;
+  min-height: 100dvh;
+  overflow-wrap: anywhere;
+}
+.suite.teal {
+  --accent: #78e4dc;
+  --tone: #30b6ac;
+  --glow: #38d6b61c;
+  --fill: linear-gradient(120deg, #167ca6, #14846c);
+}
+.suite svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.suite-head,
+.suite .row,
+.suite-title,
+.suite-tabs,
+.suite button,
+.suite h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.suite .row {
+  flex-wrap: wrap;
+}
+.suite .spread {
+  justify-content: space-between;
+}
+.suite button,
+.suite .upload {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 550;
+  background: #ffffff08;
+  border: 1px solid var(--line);
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+  cursor: pointer;
+}
+.suite .upload input {
+  display: none;
+}
+.suite button:hover,
+.suite .upload:hover,
+.suite button[aria-pressed='true'] {
+  border-color: var(--tone);
+  background: var(--glow);
+  color: var(--accent);
+}
+.suite button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.suite .primary,
+.suite .primary:hover {
+  background: var(--fill);
+  border-color: transparent;
+  color: white;
+  font-weight: 650;
+}
+.suite .primary:hover {
+  filter: brightness(1.13);
+}
+.suite-head {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 2.5%;
+  background: #0e0e15;
+}
+.suite-head button {
+  border-color: transparent;
+  background: none;
+  white-space: nowrap;
+}
+.suite-head > button {
+  font-size: 17px;
+  font-weight: 800;
+}
+.suite-tabs {
+  gap: 3px;
+  color: #b9b7c8;
+}
+.suite main {
+  width: 95%;
+  max-width: 1600px;
+  margin: auto;
+  padding-bottom: 40px;
+}
+.suite-title {
+  min-height: 77px;
+  gap: 14px;
+}
+.suite-title > svg {
+  width: 25px;
+  height: 25px;
+  color: var(--accent);
+}
+.suite h1 {
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.suite h2 {
+  font-weight: 650;
+  font-size: 15px;
+}
+.suite small,
+.suite .muted {
+  font-size: 12px;
+  color: #aaaabc;
+  line-height: 1.7;
+}
+.suite .layout {
+  display: grid;
+  grid-template-columns: minmax(222px, 19%) minmax(0, 1fr) minmax(252px, 22%);
+  gap: 16px;
+  align-items: start;
+}
+.suite .panel {
+  min-width: 0;
+  padding: 19px;
+  border-radius: 18px;
+  background: #16171ff0;
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.suite-title small {
+  border-left: 1px solid var(--line);
+  padding-left: 13px;
+}
+.suite label,
+.suite .field {
+  display: grid;
+  gap: 8px;
+  color: #c5c6d9;
+  font-size: 13px;
+}
+.suite textarea,
+.suite input:not([type='range'], [type='color']),
+.suite select {
+  width: 100%;
+  border-radius: 9px;
+  border: 1px solid #ffffff1a;
+  padding: 9px 11px;
+  background: #0e0f17;
+  color: white;
+  outline: none;
+  min-width: 0;
+}
+.suite textarea {
+  resize: vertical;
+  line-height: 1.8;
+}
+.suite textarea:focus,
+.suite input:focus,
+.suite select:focus {
+  border-color: var(--tone);
+}
+.suite input[type='range'] {
+  width: 100%;
+  accent-color: var(--tone);
+  cursor: pointer;
+  min-width: 0;
+}
+.suite input[type='color'] {
+  background: none;
+  width: 29px;
+  height: 31px;
+  cursor: pointer;
+}
+.suite .segments {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.suite .segments button {
+  flex: 1;
+  padding: 7px;
+  white-space: nowrap;
+}
+.suite .stage {
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  background:
+    radial-gradient(#ffffff12 0.8px, transparent 0.9px) center / 16px 16px,
+    #090910;
+  min-height: clamp(310px, 48vh, 600px);
+  overflow: hidden;
+}
+.suite .stage canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 63vh;
+  object-fit: contain;
+}
+.suite .industries {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+}
+.suite .industries button {
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  padding: 12px 12px 18px;
+  gap: 6px;
+  border-radius: 18px;
+}
+.suite .industries img {
+  width: 100%;
+  aspect-ratio: 1.45;
+  object-fit: cover;
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+.suite .industries span {
+  color: var(--accent);
+  margin: 0 5px;
+}
+.suite .industries h2,
+.suite .industries small {
+  padding: 0 5px;
+  display: flex;
+  justify-content: space-between;
+}
+.suite .industries h2 {
+  font-size: 19px;
+}
+.suite .suite-loading {
+  height: 50vh;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(110deg, #ffffff05, #ffffff10, #ffffff05);
+  border-radius: 16px;
+}
+@media (max-width: 1110px) {
+  .suite-head {
+    flex-wrap: wrap;
+  }
+  .suite-tabs {
+    order: 3;
+    overflow: auto;
+    width: 100%;
+  }
+  .suite .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(245px, 30%);
+  }
+  .suite .layout > .panel:first-child {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+  .suite .industries {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .suite .layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .suite .layout > .panel:first-child {
+    display: flex;
+  }
+  .suite .layout > .preview {
+    order: -1;
+  }
+  .suite .stage {
+    min-height: 180px;
+  }
+  .suite .panel {
+    padding: 12px;
+  }
+  .suite .industries {
+    gap: 8px;
+  }
+  .suite .industries button {
+    padding: 7px;
+  }
+  .suite .industries h2 {
+    font-size: 15px;
+  }
+  .suite-title {
+    gap: 8px;
+    min-height: 60px;
+  }
+  .suite h1 {
+    font-size: 18px;
+  }
+  .suite-title small {
+    max-width: 45%;
+  }
+  .suite-head button {
+    padding: 7px;
+  }
+  .suite .stage canvas {
+    max-height: 48vh;
+  }
+}
+
+@media (max-width: 760px) {
+  .suite .layout .preview .stage {
+    min-height: 180px;
+  }
+}

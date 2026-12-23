@@ -24,7 +24,7 @@ async function videoFrame(canvas: HTMLCanvasElement) {
 export async function encodeLoop(
   canvas: HTMLCanvasElement,
   seconds: number,
-  draw: (time: number) => void,
+  draw: (time: number) => void | Promise<void>,
   options: { cancelled?: () => boolean; progress?: (fraction: number) => void } = {},
 ) {
   const { width: w, height: h } = canvas;
@@ -43,7 +43,7 @@ export async function encodeLoop(
     const decoderConfig = { codec: 'vp8', codedWidth: w, codedHeight: h };
     for (let i = 0; i < frames; i++) {
       if (options.cancelled?.()) throw new Error('已取消导出');
-      draw(i / frames);
+      await draw(i / frames);
       const packet = new EncodedPacket(await videoFrame(canvas), 'key', i / fps, 1 / fps);
       options.progress?.(i / frames);
       await video.add(packet, i === 0 ? { decoderConfig } : undefined);
